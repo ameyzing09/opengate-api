@@ -1,0 +1,12 @@
+---
+description: OOP layer boundaries for modules and common code
+globs: src/modules/**/*.ts, src/common/**/*.ts
+alwaysApply: false
+---
+
+# OOP boundaries
+
+- Flow: **Controller → Service → Repository → RoleMapper**. Controllers never import Prisma or repositories.
+- Never return raw Prisma entities from controllers; project through a **`BaseRoleMapper`** subclass.
+- Depend on `src/common/interfaces/*` via NestJS DI tokens, not concrete infrastructure classes.
+- Every new **Service** needs unit tests: happy path plus **403 unauthorized role** cases where RBAC applies.

@@ -1,0 +1,11 @@
+---
+description: Privacy wall and audit requirements
+globs: src/modules/**/*.ts, src/common/security/**/*.ts
+alwaysApply: false
+---
+
+# Privacy wall
+
+- **GUARD** responses must never include resident phone, email, or KYC fields.
+- **RESIDENT** responses must never expose defaulter lists, other flats' KYC, or committee audit logs.
+- Any read or mutation of KYC, roles, or finances must call **`IAuditLogger.record(...)`** via the `AUDIT_LOGGER` token.

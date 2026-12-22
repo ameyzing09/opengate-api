@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { LoggerModule } from 'nestjs-pino';
+import { PINO_REDACT_PATHS } from './common/logging/pino-redact.config.js';
+import { AiWorkerModule } from './infrastructure/ai-worker/ai-worker.module.js';
+import { AuditModule } from './infrastructure/audit/audit.module.js';
+import { DatabaseModule } from './infrastructure/database/database.module.js';
+import { HealthModule } from './modules/health/health.module.js';
+
+@Module({
+  imports: [
+    LoggerModule.forRoot({
+      pinoHttp: {
+        redact: {
+          paths: [...PINO_REDACT_PATHS],
+          censor: '[REDACTED]',
+        },
+      },
+    }),
+    DatabaseModule,
+    AuditModule,
+    AiWorkerModule,
+    HealthModule,
+  ],
+})
+export class AppModule {}
