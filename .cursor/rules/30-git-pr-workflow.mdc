@@ -1,0 +1,12 @@
+---
+description: Always use a feature branch and open a PR; never push directly to main/master
+alwaysApply: true
+---
+
+# Git branch and pull request workflow
+
+- **Never** commit or push directly to `main` or `master` for feature work. Create a **new branch** first (`feat/…`, `fix/…`, or `chore/…`).
+- When the user asks for changes or a task is complete, **commit on that branch**, **push** with `-u origin <branch>`, and **open a PR** via `gh pr create` (title + summary + test plan).
+- Base branch is `master` unless the repo uses `main`. Link the PR URL in your reply.
+- Do not force-push to the default branch. Do not amend commits that were already pushed unless the user explicitly asks.
+- Run `pnpm typecheck`, `pnpm lint`, and `pnpm test` before opening the PR when the change touches application code.

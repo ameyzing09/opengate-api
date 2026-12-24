@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CHAIRMAN
+  SECRETARY
+  TREASURER
+  GUARD
+  RESIDENT
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  phone     String?
+  role      Role     @default(RESIDENT)
+  flatId    String?  @map("flat_id") @db.Uuid
+  flat      Flat?    @relation(fields: [flatId], references: [id])
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Flat {
+  id         String @id @default(uuid()) @db.Uuid
+  wing       String
+  flatNumber String @map("flat_number")
+  users      User[]
+
+  @@unique([wing, flatNumber])
+  @@map("flats")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  resource  String
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("audit_logs")
+}

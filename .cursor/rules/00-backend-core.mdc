@@ -1,0 +1,13 @@
+---
+description: Core backend standards for opengate-api
+alwaysApply: true
+---
+
+# Backend core
+
+- Use **pnpm** for all package scripts. TypeScript **strict** mode; never use `any`.
+- Max **200 lines per file**, **35 lines per method**; split before exceeding limits.
+- **No external cloud APIs**, no third-party telemetry, no PII in console or file logs.
+- Structured logging via **pino** with mandatory redaction paths (phone, tokens, KYC, passwords).
+- Validate all HTTP bodies with `class-validator` (`whitelist: true`, `forbidNonWhitelisted: true`).
+- Before marking a task complete, run **`pnpm typecheck`**, **`pnpm lint`**, and **`pnpm test`** — all must pass.

@@ -1,0 +1,7 @@
+export enum Role {
+  CHAIRMAN = 'CHAIRMAN',
+  SECRETARY = 'SECRETARY',
+  TREASURER = 'TREASURER',
+  GUARD = 'GUARD',
+  RESIDENT = 'RESIDENT',
+}
