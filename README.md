@@ -18,6 +18,18 @@ Install these before your first run:
 
 Optional: [Docker Desktop](https://www.docker.com/products/docker-desktop/) for running Postgres without a system install.
 
+### Full stack with Docker (recommended for operators)
+
+To run **API + UI + Postgres + MinIO** together (no local Node install required), use the compose stack in this repo plus a sibling **[opengate-ui](https://github.com/ameyzing09/opengate-ui)** checkout.
+
+**Quick start:** see **[`deploy/README.md`](deploy/README.md)** — first-time setup, updates, backups, Cloudflare Tunnel, and troubleshooting.
+
+```bash
+cd deploy && cp .env.example .env && docker compose up -d --build
+```
+
+Then open `http://localhost:8080` (or `APP_PORT` from `.env`).
+
 ---
 
 ## First-time setup (local)
@@ -222,6 +234,10 @@ pnpm --version
 ---
 
 ## Production notes (brief)
+
+**Docker (Phase 1):** use **[`deploy/README.md`](deploy/README.md)** — production checklist, secret rotation, backups, and upgrade flow.
+
+**Bare Node host (alternative):**
 
 1. Set `NODE_ENV=production` and strong `DATABASE_URL` credentials.
 2. `pnpm build && pnpm start:prod`

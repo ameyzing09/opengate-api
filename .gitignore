@@ -9,3 +9,5 @@ openapi.json
 openapi.yaml
 *.log
 .DS_Store
+deploy/.env
+deploy/backups/

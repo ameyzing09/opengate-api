@@ -1,0 +1,18 @@
+---
+description: Phase 1 Docker Compose deployment — follow deploy/README.md
+globs: ["deploy/**", "Dockerfile"]
+alwaysApply: false
+---
+
+# Docker deployment (agents)
+
+**Source of truth:** [`deploy/README.md`](../deploy/README.md) — first-time setup, updates, backups, tunnel profile, troubleshooting.
+
+**Quick commands (from `opengate-api/deploy/`):**
+
+- First start / full rebuild: `docker compose up -d --build`
+- Config check: `docker compose config --quiet` (from `deploy/`)
+- Update apps after `git pull`: `docker compose up -d --build opengate-api opengate-ui`
+- Backup before upgrades: `./scripts/backup.sh`
+
+**Invariants:** UI builds from `${UI_REPO_PATH:-../../opengate-ui}` / `Dockerfile` — no UI Dockerfile in this repo. Postgres and MinIO have no host ports. API runs migrations on container start. See `30-docker-hygiene.mdc` for image pins and logging.
