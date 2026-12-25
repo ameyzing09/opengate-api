@@ -10,4 +10,5 @@ alwaysApply: true
 - **No external cloud APIs**, no third-party telemetry, no PII in console or file logs.
 - Structured logging via **pino** with mandatory redaction paths (phone, tokens, KYC, passwords).
 - Validate all HTTP bodies with `class-validator` (`whitelist: true`, `forbidNonWhitelisted: true`).
+- Global HTTP Exception Filter must always return a consistent JSON shape `{ statusCode: number, code: string, message: string, details?: string[] }` — never raw strings or stack traces.
 - Before marking a task complete, run **`pnpm typecheck`**, **`pnpm lint`**, and **`pnpm test`** — all must pass.

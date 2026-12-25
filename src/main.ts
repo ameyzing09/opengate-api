@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import cookie from '@fastify/cookie';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
@@ -17,6 +18,7 @@ async function bootstrap(): Promise<void> {
     { bufferLogs: true },
   );
 
+  await app.register(cookie);
   app.useLogger(app.get(Logger));
   app.useGlobalFilters(new GlobalHttpExceptionFilter());
   app.useGlobalPipes(

@@ -1,0 +1,199 @@
+name: opengate
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-opengate}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme-local-only}
+      POSTGRES_DB: ${POSTGRES_DB:-opengate}
+    volumes:
+      - opengate_pg_data:/var/lib/postgresql/data
+    networks:
+      - opengate_net
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  minio:
+    build:
+      context: ./dockerfiles
+      dockerfile: minio.Dockerfile
+      args:
+        MINIO_REF: RELEASE.2024-12-18T13-15-44Z
+    image: opengate-minio:RELEASE.2024-12-18T13-15-44Z
+    restart: unless-stopped
+    mem_limit: 512m
+    command: server /data --console-address ':9001'
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-changeme-local-only}
+    volumes:
+      - opengate_minio_data:/data
+    networks:
+      - opengate_net
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  minio-init:
+    build:
+      context: ./dockerfiles
+      dockerfile: mc.Dockerfile
+      args:
+        MC_REF: RELEASE.2024-11-21T17-21-54Z
+    image: opengate-mc:RELEASE.2024-11-21T17-21-54Z
+    restart: 'no'
+    mem_limit: 128m
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-changeme-local-only}
+    networks:
+      - opengate_net
+    entrypoint: ['/bin/bash', '-c']
+    command:
+      - |
+        set -euo pipefail
+        mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
+        mc mb --ignore-existing local/gate-photos
+        mc mb --ignore-existing local/kyc-vault
+        mc anonymous set none local/gate-photos
+        mc anonymous set none local/kyc-vault
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" && mc ls local/gate-photos && mc ls local/kyc-vault',
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  opengate-api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      DATABASE_URL: postgresql://${POSTGRES_USER:-opengate}:${POSTGRES_PASSWORD:-changeme-local-only}@postgres:5432/${POSTGRES_DB:-opengate}?schema=public
+      JWT_SECRET: ${JWT_SECRET:-local-dev-change-me}
+      AI_WORKER_ENABLED: 'false'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    networks:
+      - opengate_net
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "node -e \"fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  opengate-ui:
+    build:
+      context: ${UI_REPO_PATH:-../../opengate-ui}
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 256m
+    ports:
+      - '${APP_PORT:-8080}:8080'
+    depends_on:
+      opengate-api:
+        condition: service_healthy
+    networks:
+      - opengate_net
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  cloudflared:
+    profiles:
+      - tunnel
+    image: cloudflare/cloudflared:2024.12.1
+    restart: unless-stopped
+    mem_limit: 128m
+    command: tunnel run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      opengate-ui:
+        condition: service_healthy
+    networks:
+      - opengate_net
+    healthcheck:
+      test: ['CMD-SHELL', 'cloudflared --version >/dev/null']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+networks:
+  opengate_net:
+    name: opengate_net
+
+volumes:
+  opengate_pg_data:
+    name: opengate_pg_data
+  opengate_minio_data:
+    name: opengate_minio_data

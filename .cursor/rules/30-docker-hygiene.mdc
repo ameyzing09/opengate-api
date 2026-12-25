@@ -1,0 +1,14 @@
+---
+description: Docker Compose and Dockerfile hygiene for OpenGate deploy
+globs: ["deploy/**", "Dockerfile*"]
+alwaysApply: false
+---
+
+# Docker deploy hygiene
+
+- Pin **exact image tags** (no `:latest` or floating majors).
+- **Never** publish host ports for `postgres` or `minio`; they stay on internal `opengate_net` only.
+- Every service: `restart: unless-stopped`, explicit `mem_limit`, a `healthcheck`, and json-file logging (`max-size: 10m`, `max-file: 3`).
+- Commit **`.env.example` only** — never `.env`, secrets, or database dumps (use `deploy/backups/` locally, gitignored).
+- Application images run as a **non-root `USER`** in Dockerfiles.
+- Shell scripts under `deploy/` start with `set -euo pipefail`.

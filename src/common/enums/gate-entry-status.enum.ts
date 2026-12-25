@@ -1,0 +1,7 @@
+export enum GateEntryStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  DENIED = 'DENIED',
+  LEAVE_AT_GATE = 'LEAVE_AT_GATE',
+  EXPIRED = 'EXPIRED',
+}

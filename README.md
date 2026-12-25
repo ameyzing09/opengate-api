@@ -18,6 +18,18 @@ Install these before your first run:
 
 Optional: [Docker Desktop](https://www.docker.com/products/docker-desktop/) for running Postgres without a system install.
 
+### Full stack with Docker (recommended for operators)
+
+To run **API + UI + Postgres + MinIO** together (no local Node install required), use the compose stack in this repo plus a sibling **[opengate-ui](https://github.com/ameyzing09/opengate-ui)** checkout.
+
+**Quick start:** see **[`deploy/README.md`](deploy/README.md)** — first-time setup, updates, backups, Cloudflare Tunnel, and troubleshooting.
+
+```bash
+cd deploy && cp .env.example .env && docker compose up -d --build
+```
+
+Then open `http://localhost:8080` (or `APP_PORT` from `.env`).
+
 ---
 
 ## First-time setup (local)
@@ -125,7 +137,20 @@ Open [http://localhost:3000/docs](http://localhost:3000/docs) in a browser.
 pnpm export:openapi
 ```
 
-Writes `openapi.json` in the project root (gitignored).
+Writes `openapi.json` in the project root (gitignored). Nothing to commit—see **OpenGate UI (sibling repo)** below.
+
+---
+
+## OpenGate UI (sibling repo)
+
+Keep **`opengate-api`** and **`opengate-ui`** as sibling folders (e.g. `Projects/opengate-api` and `Projects/opengate-ui`). The UI does **not** use a committed `openapi.yaml`; it regenerates types from this app on demand.
+
+**Before you change endpoints or run UI codegen:**
+
+1. **`git pull` in both repos** (use matching feature branches when working a cross-repo change).
+2. Install deps if needed: `pnpm install` in each repo.
+3. From **`opengate-ui`**: `pnpm gen:api` — runs `export:openapi` here, then updates `src/generated/api-types.ts`.
+4. When API routes/DTOs change, commit API work and include the regenerated `api-types.ts` in the UI PR.
 
 ---
 
@@ -209,6 +234,10 @@ pnpm --version
 ---
 
 ## Production notes (brief)
+
+**Docker (Phase 1):** use **[`deploy/README.md`](deploy/README.md)** — production checklist, secret rotation, backups, and upgrade flow.
+
+**Bare Node host (alternative):**
 
 1. Set `NODE_ENV=production` and strong `DATABASE_URL` credentials.
 2. `pnpm build && pnpm start:prod`
