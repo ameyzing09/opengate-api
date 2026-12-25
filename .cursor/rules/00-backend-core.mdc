@@ -11,5 +11,10 @@ alwaysApply: true
 - Structured logging via **pino** with mandatory redaction paths (phone, tokens, KYC, passwords).
 - Validate all HTTP bodies with `class-validator` (`whitelist: true`, `forbidNonWhitelisted: true`).
 - Global HTTP Exception Filter must always return a consistent JSON shape `{ statusCode: number, code: string, message: string, version: string, details?: string[] }` — never raw strings or stack traces.
-- Every successful JSON API response must include a non-empty `version` string (global `ApiVersionInterceptor`). Set `APP_VERSION` at deploy time (git SHA or release tag); fallback is `package.json` `version` for local dev.
+- Every successful JSON API response must include a non-empty `version` string (global `ApiVersionInterceptor`). Source of truth is **`package.json` `version`** (semver `MAJOR.MINOR.PATCH`). **Never deploy the API without bumping `version` first** — it is printed at container start, on `GET /health`, and on every JSON body.
+- **API version bump policy (mandatory for agents):** classify the change, then edit `package.json` only (no git-SHA env overrides).
+  - **Patch / small deploy** (bugfix, config, tests-only, docs-only): increment **PATCH** — `0.0.<n>` → `0.0.<n+1>` (e.g. `0.1.3` → `0.1.4`).
+  - **Minor deploy** (backward-compatible feature or milestone): increment **MINOR**, reset PATCH — `0.<n>.0` → `0.<n+1>.0` (e.g. `0.1.4` → `0.2.0`).
+  - **Major deploy** (breaking API or schema contract): increment **MAJOR**, reset MINOR and PATCH — `<n>.0.0` → `<n+1>.0.0` (e.g. `0.2.0` → `1.0.0`).
+  - Do not skip version segments (no `0.1.0` → `0.1.2` unless releasing a skipped tag on purpose); do not use commit hashes as `version`.
 - Before marking a task complete, run **`pnpm typecheck`**, **`pnpm lint`**, and **`pnpm test`** — all must pass.

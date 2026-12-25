@@ -4,6 +4,8 @@ Backend for society gate and operations. Built with **NestJS**, the **Fastify** 
 
 This bootstrap includes health checks, security guardrails, and audit foundations—not full CRUD modules yet.
 
+**What shipped in each API version:** see **[`CHANGELOG.md`](CHANGELOG.md)** (`version` in `package.json` is what clients and `/health` report).
+
 ---
 
 ## Prerequisites

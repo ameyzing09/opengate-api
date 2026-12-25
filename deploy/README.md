@@ -144,6 +144,18 @@ No host port forwarding is required if traffic enters only via Cloudflare.
 
 Use this flow when you `git pull` API or UI changes, or receive a release tag.
 
+### API release version (`package.json`)
+
+Before building **opengate-api**, bump semver in `../package.json`. That value is logged at container start and returned on every API JSON response (including `GET /health`).
+
+| Deploy kind | Bump rule | Examples |
+|-------------|-----------|----------|
+| Patch (bugfix, small change) | `0.0.<n>` → `0.0.<n+1>` or any `x.y.z` → `x.y.(z+1)` | `0.1.0` → `0.1.1` |
+| Minor (backward-compatible feature) | `0.<n>.0` → `0.<n+1>.0` | `0.1.1` → `0.2.0` |
+| Major (breaking change) | `<n>.0.0` → `<n+1>.0.0` | `0.2.0` → `1.0.0` |
+
+Agents must bump **before** `docker compose build` — never use git commit SHAs as `version`. UI versioning is maintained in **opengate-ui** separately.
+
 ### Standard update (keep data)
 
 ```bash
@@ -154,6 +166,8 @@ cd deploy
 # 2. Pull latest code in both repos
 git -C .. pull
 git -C "$(grep -E '^UI_REPO_PATH=' .env 2>/dev/null | cut -d= -f2- || echo ../../opengate-ui)" pull
+
+# 2b. Bump opengate-api/package.json version (see table above)
 
 # 3. Rebuild and recreate app containers only
 docker compose up -d --build opengate-api opengate-ui

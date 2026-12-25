@@ -3,19 +3,14 @@ import { join } from 'node:path';
 
 let cachedVersion: string | undefined;
 
-/** @internal Vitest-only — clears memoized version between env overrides. */
+/** @internal Vitest-only — clears memoized version between tests. */
 export function resetAppVersionCacheForTests(): void {
   cachedVersion = undefined;
 }
 
+/** Release semver from `package.json` (agents bump patch/minor/major before each API deploy). */
 export function getAppVersion(): string {
   if (cachedVersion !== undefined) {
-    return cachedVersion;
-  }
-
-  const fromEnv = process.env.APP_VERSION?.trim();
-  if (fromEnv !== undefined && fromEnv.length > 0) {
-    cachedVersion = fromEnv;
     return cachedVersion;
   }
 
