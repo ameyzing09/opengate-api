@@ -11,16 +11,18 @@ import {
 
 describe('buildHttpErrorResponse', () => {
   it('maps unhandled failures to a safe 500 payload', () => {
-    expect(buildInternalServerError()).toEqual({
+    const payload = buildInternalServerError();
+    expect(payload).toMatchObject({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       code: 'INTERNAL_SERVER_ERROR',
       message: 'Internal server error',
     });
+    expect(payload.version.length).toBeGreaterThan(0);
   });
 
   it('maps string HttpException bodies', () => {
     const ex = new NotFoundException('Gate entry not found');
-    expect(buildFromHttpException(ex)).toEqual({
+    expect(buildFromHttpException(ex)).toMatchObject({
       statusCode: HttpStatus.NOT_FOUND,
       code: 'NOT_FOUND',
       message: 'Gate entry not found',
@@ -33,7 +35,7 @@ describe('buildHttpErrorResponse', () => {
       error: 'Bad Request',
       statusCode: 400,
     });
-    expect(buildFromHttpException(ex)).toEqual({
+    expect(buildFromHttpException(ex)).toMatchObject({
       statusCode: HttpStatus.BAD_REQUEST,
       code: 'BAD_REQUEST',
       message: 'Validation failed',
@@ -47,7 +49,7 @@ describe('buildHttpErrorResponse', () => {
       message: 'Invalid decision status',
       details: ['status must be APPROVED or REJECTED'],
     });
-    expect(buildFromHttpException(ex)).toEqual({
+    expect(buildFromHttpException(ex)).toMatchObject({
       statusCode: HttpStatus.BAD_REQUEST,
       code: 'INVALID_DECISION_STATUS',
       message: 'Invalid decision status',
@@ -64,6 +66,11 @@ describe('buildHttpErrorResponse', () => {
     );
     expect(payload).not.toHaveProperty('stack');
     expect(payload).not.toHaveProperty('error');
-    expect(Object.keys(payload).sort()).toEqual(['code', 'message', 'statusCode']);
+    expect(Object.keys(payload).sort()).toEqual([
+      'code',
+      'message',
+      'statusCode',
+      'version',
+    ]);
   });
 });

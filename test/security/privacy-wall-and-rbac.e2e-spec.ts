@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GateEntryStatus } from '../../src/common/enums/gate-entry-status.enum.js';
 import { GateEntryType } from '../../src/common/enums/gate-entry-type.enum.js';
 import { GlobalHttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
+import { ApiVersionInterceptor } from '../../src/common/interceptors/api-version.interceptor.js';
 import { PINO_REDACT_PATHS } from '../../src/common/logging/pino-redact.config.js';
 import { AuditModule } from '../../src/infrastructure/audit/audit.module.js';
 import { DatabaseModule } from '../../src/infrastructure/database/database.module.js';
@@ -78,6 +79,7 @@ describe('Phase 1 Feature 1 — privacy wall, RBAC, audit immutability (e2e)', (
     const fastifyApp = app.getHttpAdapter().getInstance() as FastifyInstance;
     await fastifyApp.register(cookie);
     app.useGlobalFilters(new GlobalHttpExceptionFilter());
+    app.useGlobalInterceptors(new ApiVersionInterceptor());
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,

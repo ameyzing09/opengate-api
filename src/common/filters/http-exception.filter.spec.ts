@@ -21,12 +21,19 @@ describe('GlobalHttpExceptionFilter', () => {
       host,
     );
 
+    const payload = send.mock.calls[0]?.[0] as {
+      statusCode: number;
+      code: string;
+      message: string;
+      version: string;
+    };
     expect(status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
-    expect(send).toHaveBeenCalledWith({
+    expect(payload).toMatchObject({
       statusCode: HttpStatus.BAD_REQUEST,
       code: 'BAD_REQUEST',
       message: 'Invalid decision status',
     });
+    expect(payload.version.length).toBeGreaterThan(0);
   });
 
   it('never leaks stack traces for unknown errors', () => {
@@ -40,12 +47,19 @@ describe('GlobalHttpExceptionFilter', () => {
 
     new GlobalHttpExceptionFilter().catch(new Error('db connection leaked'), host);
 
+    const payload = send.mock.calls[0]?.[0] as {
+      statusCode: number;
+      code: string;
+      message: string;
+      version: string;
+    };
     expect(status).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
-    expect(send).toHaveBeenCalledWith({
+    expect(payload).toMatchObject({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       code: 'INTERNAL_SERVER_ERROR',
       message: 'Internal server error',
     });
-    expect(send.mock.calls[0][0]).not.toHaveProperty('stack');
+    expect(payload.version.length).toBeGreaterThan(0);
+    expect(payload).not.toHaveProperty('stack');
   });
 });

@@ -10,6 +10,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { GlobalHttpExceptionFilter } from './common/filters/http-exception.filter.js';
+import { ApiVersionInterceptor } from './common/interceptors/api-version.interceptor.js';
+import { getAppVersion } from './common/version/get-app-version.js';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -21,6 +23,7 @@ async function bootstrap(): Promise<void> {
   await app.register(cookie);
   app.useLogger(app.get(Logger));
   app.useGlobalFilters(new GlobalHttpExceptionFilter());
+  app.useGlobalInterceptors(new ApiVersionInterceptor());
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -32,13 +35,15 @@ async function bootstrap(): Promise<void> {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('OpenGate API')
     .setDescription('Society gate & operations API')
-    .setVersion('0.1.0')
+    .setVersion(getAppVersion())
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('docs', app, document);
 
   const port = Number(process.env.PORT ?? 3000);
+  const version = getAppVersion();
   await app.listen(port, '0.0.0.0');
+  app.get(Logger).log(`OpenGate API listening on 0.0.0.0:${port} version=${version}`);
 }
 
 await bootstrap();

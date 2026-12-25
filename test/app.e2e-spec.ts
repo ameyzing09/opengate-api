@@ -10,6 +10,7 @@ import { App } from 'supertest/types.js';
 import { AiWorkerModule } from '../src/infrastructure/ai-worker/ai-worker.module.js';
 import { DatabaseModule } from '../src/infrastructure/database/database.module.js';
 import { PrismaService } from '../src/infrastructure/database/prisma.service.js';
+import { ApiVersionInterceptor } from '../src/common/interceptors/api-version.interceptor.js';
 import { HealthModule } from '../src/modules/health/health.module.js';
 
 describe('Health (e2e)', () => {
@@ -30,6 +31,7 @@ describe('Health (e2e)', () => {
     app = moduleFixture.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
     );
+    app.useGlobalInterceptors(new ApiVersionInterceptor());
     await app.init();
     const fastify = app.getHttpAdapter().getInstance() as FastifyInstance;
     await fastify.ready();
@@ -47,5 +49,8 @@ describe('Health (e2e)', () => {
       postgres: 'up',
       aiWorker: 'disabled',
     });
+    const version = (response.body as { version?: string }).version;
+    expect(typeof version).toBe('string');
+    expect(version?.length).toBeGreaterThan(0);
   });
 });

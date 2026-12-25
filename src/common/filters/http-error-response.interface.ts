@@ -2,6 +2,7 @@ export interface HttpErrorResponse {
   statusCode: number;
   code: string;
   message: string;
+  version: string;
   details?: string[];
 }
 

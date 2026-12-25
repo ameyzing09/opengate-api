@@ -20,7 +20,9 @@ COPY src ./src
 RUN pnpm exec prisma generate && pnpm run build
 
 FROM base AS production
+ARG APP_VERSION=
 ENV NODE_ENV=production
+ENV APP_VERSION=${APP_VERSION}
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile --prod \
@@ -30,4 +32,4 @@ RUN pnpm install --frozen-lockfile --prod \
 COPY --from=build --chown=node:node /app/dist ./dist
 USER node
 EXPOSE 3000
-CMD ["sh", "-c", "node ./node_modules/prisma/build/index.js migrate deploy && node dist/main.js"]
+CMD ["sh", "-c", "echo \"opengate-api deploy version=${APP_VERSION:-package-default}\" && node ./node_modules/prisma/build/index.js migrate deploy && node dist/main.js"]
