@@ -1,6 +1,5 @@
 import 'reflect-metadata';
 import { writeFileSync } from 'node:fs';
-import { stringify } from 'yaml';
 import { NestFactory } from '@nestjs/core';
 import {
   FastifyAdapter,
@@ -23,7 +22,6 @@ async function exportOpenApi(): Promise<void> {
     .build();
   const document = SwaggerModule.createDocument(app, config);
   writeFileSync('openapi.json', `${JSON.stringify(document, null, 2)}\n`);
-  writeFileSync('openapi.yaml', stringify(document));
   await app.close();
 }
 

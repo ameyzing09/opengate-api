@@ -125,7 +125,20 @@ Open [http://localhost:3000/docs](http://localhost:3000/docs) in a browser.
 pnpm export:openapi
 ```
 
-Writes `openapi.json` (gitignored) and `openapi.yaml` in the project root for UI type generation (`opengate-ui` `pnpm gen:api`).
+Writes `openapi.json` in the project root (gitignored). Nothing to commit—see **OpenGate UI (sibling repo)** below.
+
+---
+
+## OpenGate UI (sibling repo)
+
+Keep **`opengate-api`** and **`opengate-ui`** as sibling folders (e.g. `Projects/opengate-api` and `Projects/opengate-ui`). The UI does **not** use a committed `openapi.yaml`; it regenerates types from this app on demand.
+
+**Before you change endpoints or run UI codegen:**
+
+1. **`git pull` in both repos** (use matching feature branches when working a cross-repo change).
+2. Install deps if needed: `pnpm install` in each repo.
+3. From **`opengate-ui`**: `pnpm gen:api` — runs `export:openapi` here, then updates `src/generated/api-types.ts`.
+4. When API routes/DTOs change, commit API work and include the regenerated `api-types.ts` in the UI PR.
 
 ---
 
