@@ -1,0 +1,6 @@
+export enum GateEntryType {
+  VISITOR = 'VISITOR',
+  DELIVERY = 'DELIVERY',
+  DAILY_HELP = 'DAILY_HELP',
+  CHILD_EXIT = 'CHILD_EXIT',
+}

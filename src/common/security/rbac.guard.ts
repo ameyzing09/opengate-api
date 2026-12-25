@@ -12,6 +12,9 @@ import { ROLES_KEY } from './roles.decorator.js';
 export type AuthenticatedUser = {
   id: string;
   role: Role;
+  flatId: string | null;
+  displayName: string;
+  preferredLocale: string;
 };
 
 export type RequestWithUser = FastifyRequest & {

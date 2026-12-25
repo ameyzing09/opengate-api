@@ -15,27 +15,125 @@ enum Role {
   RESIDENT
 }
 
+enum OccupancyStatus {
+  OCCUPIED
+  VACANT
+}
+
+enum GateEntryType {
+  VISITOR
+  DELIVERY
+  DAILY_HELP
+  CHILD_EXIT
+}
+
+enum GateEntryStatus {
+  PENDING
+  APPROVED
+  DENIED
+  LEAVE_AT_GATE
+  EXPIRED
+}
+
+enum DeliveryPartner {
+  SWIGGY
+  AMAZON
+  BLINKIT
+  ZOMATO
+  OTHER
+}
+
 model User {
-  id        String   @id @default(uuid()) @db.Uuid
-  email     String   @unique
-  phone     String?
-  role      Role     @default(RESIDENT)
-  flatId    String?  @map("flat_id") @db.Uuid
-  flat      Flat?    @relation(fields: [flatId], references: [id])
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique
+  phone            String?
+  displayName      String    @map("display_name")
+  passwordHash     String    @map("password_hash")
+  preferredLocale  String    @default("en") @map("preferred_locale")
+  role             Role      @default(RESIDENT)
+  flatId           String?   @map("flat_id") @db.Uuid
+  flat             Flat?     @relation(fields: [flatId], references: [id])
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  refreshTokens           RefreshToken[]
+  gateEntriesLogged       GateEntry[]   @relation("GateEntryLoggedBy")
+  gateEntriesDecided      GateEntry[]   @relation("GateEntryDecidedBy")
+  guestPassesCreated      GuestPass[]
 
   @@map("users")
 }
 
 model Flat {
-  id         String @id @default(uuid()) @db.Uuid
-  wing       String
-  flatNumber String @map("flat_number")
-  users      User[]
+  id               String          @id @default(uuid()) @db.Uuid
+  wing             String
+  flatNumber       String          @map("flat_number")
+  occupancyStatus  OccupancyStatus @default(OCCUPIED) @map("occupancy_status")
+  users            User[]
+  gateEntries      GateEntry[]
+  guestPasses      GuestPass[]
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
 
   @@unique([wing, flatNumber])
   @@map("flats")
+}
+
+model RefreshToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique @map("token_hash")
+  deviceLabel String?   @map("device_label")
+  expiresAt   DateTime  @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model GateEntry {
+  id                    String           @id @default(uuid()) @db.Uuid
+  clientIdempotencyKey  String           @unique @map("client_idempotency_key") @db.Uuid
+  flatId                String           @map("flat_id") @db.Uuid
+  flat                  Flat             @relation(fields: [flatId], references: [id])
+  loggedByGuardId       String           @map("logged_by_guard_id") @db.Uuid
+  loggedByGuard         User             @relation("GateEntryLoggedBy", fields: [loggedByGuardId], references: [id])
+  decidedByResidentId   String?          @map("decided_by_resident_id") @db.Uuid
+  decidedByResident     User?            @relation("GateEntryDecidedBy", fields: [decidedByResidentId], references: [id])
+  entryType             GateEntryType    @map("entry_type")
+  status                GateEntryStatus  @default(PENDING)
+  visitorName           String?          @map("visitor_name")
+  deliveryPartner       DeliveryPartner? @map("delivery_partner")
+  vehicleNumber         String?          @map("vehicle_number")
+  note                  String?
+  photoObjectKey        String?          @map("photo_object_key")
+  isOfflineCaptured     Boolean          @default(false) @map("is_offline_captured")
+  clientCapturedAt      DateTime         @map("client_captured_at")
+  decidedAt             DateTime?        @map("decided_at")
+  createdAt             DateTime         @default(now()) @map("created_at")
+
+  @@index([flatId, status])
+  @@index([createdAt])
+  @@map("gate_entries")
+}
+
+model GuestPass {
+  id              String    @id @default(uuid()) @db.Uuid
+  flatId          String    @map("flat_id") @db.Uuid
+  flat            Flat      @relation(fields: [flatId], references: [id])
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdByUser   User      @relation(fields: [createdByUserId], references: [id])
+  guestName       String    @map("guest_name")
+  otpCode         String    @map("otp_code")
+  validFrom       DateTime  @map("valid_from")
+  validUntil      DateTime  @map("valid_until")
+  usedAt          DateTime? @map("used_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([flatId, otpCode])
+  @@map("guest_passes")
 }
 
 model AuditLog {
