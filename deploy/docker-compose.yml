@@ -104,8 +104,6 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
-      args:
-        APP_VERSION: ${APP_VERSION:-}
     restart: unless-stopped
     mem_limit: 512m
     environment:
@@ -114,7 +112,6 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-opengate}:${POSTGRES_PASSWORD:-changeme-local-only}@postgres:5432/${POSTGRES_DB:-opengate}?schema=public
       JWT_SECRET: ${JWT_SECRET:-local-dev-change-me}
       AI_WORKER_ENABLED: 'false'
-      APP_VERSION: ${APP_VERSION:-}
     depends_on:
       postgres:
         condition: service_healthy

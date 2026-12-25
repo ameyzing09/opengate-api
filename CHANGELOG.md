@@ -1,0 +1,32 @@
+# Changelog
+
+Release version is **`package.json` → `version`** (semver). It appears on every API JSON response, `GET /health`, container startup logs, and OpenAPI `info.version`.
+
+Bump rules for agents and deploys: [`.cursor/rules/00-backend-core.mdc`](.cursor/rules/00-backend-core.mdc) and [`deploy/README.md`](deploy/README.md#api-release-version-packagejson).
+
+## [0.1.0] — 2025-12-25
+
+Phase 1 API release baseline (auth, gate, Docker deploy, privacy/RBAC tests).
+
+### Added
+
+- Global `ApiVersionInterceptor` — every successful JSON response includes `version`.
+- Error envelope includes `version`: `{ statusCode, code, message, version, details? }`.
+- `GET /health` returns `version` alongside `status`, `postgres`, and `aiWorker`.
+- Docker API container logs `opengate-api deploy version=<semver>` from `package.json` at start.
+- Compose healthcheck fails if `/health` omits a non-empty `version`.
+
+### Changed
+
+- **Version source:** only `package.json` semver — removed `APP_VERSION` build/env override and git-SHA-as-version deploy docs.
+- **Package version** set to `0.1.0` for Phase 1 (was `0.0.1`).
+- Agent rules: mandatory semver bumps before deploy (patch `x.y.(z+1)`, minor `x.(y+1).0`, major `(x+1).0.0`).
+
+### Removed
+
+- `APP_VERSION` from `Dockerfile`, `deploy/docker-compose.yml`, and `.env.example`.
+
+### Notes for operators
+
+- Before each API deploy, bump `package.json` `version`, then `docker compose up -d --build opengate-api`.
+- UI build stamps (`VITE_BUILD_ID`) live in **opengate-ui** — not part of API `version`.
