@@ -125,7 +125,7 @@ Open [http://localhost:3000/docs](http://localhost:3000/docs) in a browser.
 pnpm export:openapi
 ```
 
-Writes `openapi.json` in the project root (gitignored).
+Writes `openapi.json` (gitignored) and `openapi.yaml` in the project root for UI type generation (`opengate-ui` `pnpm gen:api`).
 
 ---
 
