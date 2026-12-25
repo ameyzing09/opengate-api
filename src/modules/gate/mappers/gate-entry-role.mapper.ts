@@ -16,7 +16,9 @@ export class GateEntryRoleMapper extends BaseRoleMapper<
   }
 
   protected forGuard(domain: GateEntryDomain): GateEntryDto {
-    return this.project(domain, true);
+    const dto = this.project(domain, true);
+    delete dto.note;
+    return dto;
   }
 
   protected forResident(domain: GateEntryDomain): GateEntryDto {
