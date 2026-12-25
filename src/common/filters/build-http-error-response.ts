@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { withApiVersion } from '../version/with-api-version.js';
 import type {
   HttpErrorResponse,
   NestHttpExceptionBody,
@@ -23,11 +24,11 @@ export function defaultCodeForStatus(status: number): string {
 }
 
 export function buildInternalServerError(): HttpErrorResponse {
-  return {
+  return withApiVersion({
     statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
     code: defaultCodeForStatus(HttpStatus.INTERNAL_SERVER_ERROR),
     message: INTERNAL_ERROR_MESSAGE,
-  };
+  });
 }
 
 export function buildFromHttpException(exception: HttpException): HttpErrorResponse {
@@ -35,11 +36,11 @@ export function buildFromHttpException(exception: HttpException): HttpErrorRespo
   const raw = exception.getResponse();
 
   if (typeof raw === 'string') {
-    return {
+    return withApiVersion({
       statusCode: status,
       code: defaultCodeForStatus(status),
       message: raw,
-    };
+    });
   }
 
   return normalizeObjectBody(status, raw);
@@ -52,7 +53,7 @@ function normalizeObjectBody(
   const code = resolveCode(status, body);
   const { message, details } = resolveMessageAndDetails(body);
 
-  const payload: HttpErrorResponse = {
+  const payload: Omit<HttpErrorResponse, 'version'> = {
     statusCode: status,
     code,
     message,
@@ -62,7 +63,7 @@ function normalizeObjectBody(
     payload.details = details;
   }
 
-  return payload;
+  return withApiVersion(payload);
 }
 
 function resolveCode(status: number, body: NestHttpExceptionBody): string {

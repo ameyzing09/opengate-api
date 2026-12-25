@@ -12,3 +12,4 @@ alwaysApply: false
 - Commit **`.env.example` only** — never `.env`, secrets, or database dumps (use `deploy/backups/` locally, gitignored).
 - Application images run as a **non-root `USER`** in Dockerfiles.
 - Shell scripts under `deploy/` start with `set -euo pipefail`.
+- **`APP_VERSION`** must be set in `deploy/.env` for non-local deploys (e.g. `git rev-parse --short HEAD`). The API image logs it at container start; `GET /health` must return `version` or the service healthcheck fails.

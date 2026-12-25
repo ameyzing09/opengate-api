@@ -10,5 +10,6 @@ alwaysApply: true
 - **No external cloud APIs**, no third-party telemetry, no PII in console or file logs.
 - Structured logging via **pino** with mandatory redaction paths (phone, tokens, KYC, passwords).
 - Validate all HTTP bodies with `class-validator` (`whitelist: true`, `forbidNonWhitelisted: true`).
-- Global HTTP Exception Filter must always return a consistent JSON shape `{ statusCode: number, code: string, message: string, details?: string[] }` — never raw strings or stack traces.
+- Global HTTP Exception Filter must always return a consistent JSON shape `{ statusCode: number, code: string, message: string, version: string, details?: string[] }` — never raw strings or stack traces.
+- Every successful JSON API response must include a non-empty `version` string (global `ApiVersionInterceptor`). Set `APP_VERSION` at deploy time (git SHA or release tag); fallback is `package.json` `version` for local dev.
 - Before marking a task complete, run **`pnpm typecheck`**, **`pnpm lint`**, and **`pnpm test`** — all must pass.
