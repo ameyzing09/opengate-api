@@ -1,9 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Res,
@@ -17,11 +19,14 @@ import { JwtAuthGuard } from '../../common/security/jwt-auth.guard.js';
 import { RbacGuard } from '../../common/security/rbac.guard.js';
 import { Roles } from '../../common/security/roles.decorator.js';
 import type { AuthenticatedUser } from '../../common/security/rbac.guard.js';
+import { CreateGuestPassDto } from './dto/create-guest-pass.dto.js';
 import { CreateGateEntryDto } from './dto/create-gate-entry.dto.js';
 import { GateEntryDecisionDto } from './dto/decision.dto.js';
 import { SyncBatchDto } from './dto/sync-batch.dto.js';
 import { VerifyGuestPassDto } from './dto/verify-pass.dto.js';
+import { GatePassService } from './gate-pass.service.js';
 import { GateService } from './gate.service.js';
+import type { GuestPassDto } from './gate-pass.types.js';
 import type { FlatDirectoryDto, GateEntryDto } from './gate.types.js';
 
 @ApiTags('gate')
@@ -29,7 +34,10 @@ import type { FlatDirectoryDto, GateEntryDto } from './gate.types.js';
 @Controller('api/v1/gate')
 @UseGuards(JwtAuthGuard, RbacGuard)
 export class GateController {
-  constructor(private readonly gateService: GateService) {}
+  constructor(
+    private readonly gateService: GateService,
+    private readonly passService: GatePassService,
+  ) {}
 
   @Get('flats-directory')
   @Roles(Role.GUARD, Role.CHAIRMAN, Role.SECRETARY)
@@ -68,6 +76,30 @@ export class GateController {
     @Body() body: VerifyGuestPassDto,
   ): Promise<GateEntryDto> {
     return this.gateService.verifyGuestPass(user, body);
+  }
+
+  @Post('passes')
+  @Roles(Role.RESIDENT)
+  createPass(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: CreateGuestPassDto,
+  ): Promise<GuestPassDto> {
+    return this.passService.create(user, body);
+  }
+
+  @Get('passes')
+  @Roles(Role.RESIDENT)
+  listPasses(@CurrentUser() user: AuthenticatedUser): Promise<GuestPassDto[]> {
+    return this.passService.list(user);
+  }
+
+  @Delete('passes/:id')
+  @Roles(Role.RESIDENT)
+  revokePass(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<GuestPassDto> {
+    return this.passService.revoke(user, id);
   }
 
   @Get('entries/pending')

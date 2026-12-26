@@ -35,6 +35,13 @@ enum GateEntryStatus {
   EXPIRED
 }
 
+enum NoticeCategory {
+  GENERAL
+  MAINTENANCE
+  EMERGENCY
+  EVENT
+}
+
 enum DeliveryPartner {
   SWIGGY
   AMAZON
@@ -44,36 +51,42 @@ enum DeliveryPartner {
 }
 
 model User {
-  id               String    @id @default(uuid()) @db.Uuid
-  email            String    @unique
-  phone            String?
-  displayName      String    @map("display_name")
-  passwordHash     String    @map("password_hash")
-  preferredLocale  String    @default("en") @map("preferred_locale")
-  role             Role      @default(RESIDENT)
-  flatId           String?   @map("flat_id") @db.Uuid
-  flat             Flat?     @relation(fields: [flatId], references: [id])
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
+  id              String   @id @default(uuid()) @db.Uuid
+  email           String   @unique
+  phone           String?
+  displayName     String   @map("display_name")
+  passwordHash    String   @map("password_hash")
+  preferredLocale String   @default("en") @map("preferred_locale")
+  role            Role     @default(RESIDENT)
+  flatId          String?  @map("flat_id") @db.Uuid
+  flat            Flat?    @relation(fields: [flatId], references: [id])
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
-  refreshTokens           RefreshToken[]
-  gateEntriesLogged       GateEntry[]   @relation("GateEntryLoggedBy")
-  gateEntriesDecided      GateEntry[]   @relation("GateEntryDecidedBy")
-  guestPassesCreated      GuestPass[]
+  refreshTokens      RefreshToken[]
+  gateEntriesLogged  GateEntry[]         @relation("GateEntryLoggedBy")
+  gateEntriesDecided GateEntry[]         @relation("GateEntryDecidedBy")
+  guestPassesCreated GuestPass[]
+  noticesCreated     Notice[]
+  noticeReadReceipts NoticeReadReceipt[]
+  pollsCreated       Poll[]
+  pollVotesCast      PollVote[]
 
   @@map("users")
 }
 
 model Flat {
-  id               String          @id @default(uuid()) @db.Uuid
-  wing             String
-  flatNumber       String          @map("flat_number")
-  occupancyStatus  OccupancyStatus @default(OCCUPIED) @map("occupancy_status")
-  users            User[]
-  gateEntries      GateEntry[]
-  guestPasses      GuestPass[]
-  createdAt        DateTime        @default(now()) @map("created_at")
-  updatedAt        DateTime        @updatedAt @map("updated_at")
+  id                 String              @id @default(uuid()) @db.Uuid
+  wing               String
+  flatNumber         String              @map("flat_number")
+  occupancyStatus    OccupancyStatus     @default(OCCUPIED) @map("occupancy_status")
+  users              User[]
+  gateEntries        GateEntry[]
+  guestPasses        GuestPass[]
+  noticeReadReceipts NoticeReadReceipt[]
+  pollVotes          PollVote[]
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
 
   @@unique([wing, flatNumber])
   @@map("flats")
@@ -94,25 +107,25 @@ model RefreshToken {
 }
 
 model GateEntry {
-  id                    String           @id @default(uuid()) @db.Uuid
-  clientIdempotencyKey  String           @unique @map("client_idempotency_key") @db.Uuid
-  flatId                String           @map("flat_id") @db.Uuid
-  flat                  Flat             @relation(fields: [flatId], references: [id])
-  loggedByGuardId       String           @map("logged_by_guard_id") @db.Uuid
-  loggedByGuard         User             @relation("GateEntryLoggedBy", fields: [loggedByGuardId], references: [id])
-  decidedByResidentId   String?          @map("decided_by_resident_id") @db.Uuid
-  decidedByResident     User?            @relation("GateEntryDecidedBy", fields: [decidedByResidentId], references: [id])
-  entryType             GateEntryType    @map("entry_type")
-  status                GateEntryStatus  @default(PENDING)
-  visitorName           String?          @map("visitor_name")
-  deliveryPartner       DeliveryPartner? @map("delivery_partner")
-  vehicleNumber         String?          @map("vehicle_number")
-  note                  String?
-  photoObjectKey        String?          @map("photo_object_key")
-  isOfflineCaptured     Boolean          @default(false) @map("is_offline_captured")
-  clientCapturedAt      DateTime         @map("client_captured_at")
-  decidedAt             DateTime?        @map("decided_at")
-  createdAt             DateTime         @default(now()) @map("created_at")
+  id                   String           @id @default(uuid()) @db.Uuid
+  clientIdempotencyKey String           @unique @map("client_idempotency_key") @db.Uuid
+  flatId               String           @map("flat_id") @db.Uuid
+  flat                 Flat             @relation(fields: [flatId], references: [id])
+  loggedByGuardId      String           @map("logged_by_guard_id") @db.Uuid
+  loggedByGuard        User             @relation("GateEntryLoggedBy", fields: [loggedByGuardId], references: [id])
+  decidedByResidentId  String?          @map("decided_by_resident_id") @db.Uuid
+  decidedByResident    User?            @relation("GateEntryDecidedBy", fields: [decidedByResidentId], references: [id])
+  entryType            GateEntryType    @map("entry_type")
+  status               GateEntryStatus  @default(PENDING)
+  visitorName          String?          @map("visitor_name")
+  deliveryPartner      DeliveryPartner? @map("delivery_partner")
+  vehicleNumber        String?          @map("vehicle_number")
+  note                 String?
+  photoObjectKey       String?          @map("photo_object_key")
+  isOfflineCaptured    Boolean          @default(false) @map("is_offline_captured")
+  clientCapturedAt     DateTime         @map("client_captured_at")
+  decidedAt            DateTime?        @map("decided_at")
+  createdAt            DateTime         @default(now()) @map("created_at")
 
   @@index([flatId, status])
   @@index([createdAt])
@@ -130,6 +143,7 @@ model GuestPass {
   validFrom       DateTime  @map("valid_from")
   validUntil      DateTime  @map("valid_until")
   usedAt          DateTime? @map("used_at")
+  revokedAt       DateTime? @map("revoked_at")
   createdAt       DateTime  @default(now()) @map("created_at")
 
   @@index([flatId, otpCode])
@@ -145,4 +159,82 @@ model AuditLog {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("audit_logs")
+}
+
+model Notice {
+  id              String              @id @default(uuid()) @db.Uuid
+  title           String
+  body            String
+  category        NoticeCategory      @default(GENERAL)
+  isPinned        Boolean             @default(false) @map("is_pinned")
+  createdByUserId String              @map("created_by_user_id") @db.Uuid
+  createdByUser   User                @relation(fields: [createdByUserId], references: [id])
+  createdAt       DateTime            @default(now()) @map("created_at")
+  readReceipts    NoticeReadReceipt[]
+
+  @@index([isPinned(sort: Desc), createdAt(sort: Desc)])
+  @@map("notices")
+}
+
+model NoticeReadReceipt {
+  id       String   @id @default(uuid()) @db.Uuid
+  noticeId String   @map("notice_id") @db.Uuid
+  notice   Notice   @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  userId   String   @map("user_id") @db.Uuid
+  user     User     @relation(fields: [userId], references: [id])
+  flatId   String?  @map("flat_id") @db.Uuid
+  flat     Flat?    @relation(fields: [flatId], references: [id])
+  readAt   DateTime @default(now()) @map("read_at")
+
+  @@unique([noticeId, userId])
+  @@index([noticeId, flatId])
+  @@index([userId])
+  @@map("notice_read_receipts")
+}
+
+model Poll {
+  id              String       @id @default(uuid()) @db.Uuid
+  question        String
+  description     String?
+  closesAt        DateTime     @map("closes_at")
+  createdByUserId String       @map("created_by_user_id") @db.Uuid
+  createdByUser   User         @relation(fields: [createdByUserId], references: [id])
+  createdAt       DateTime     @default(now()) @map("created_at")
+  options         PollOption[]
+  votes           PollVote[]
+
+  @@index([closesAt])
+  @@index([createdAt(sort: Desc)])
+  @@map("polls")
+}
+
+model PollOption {
+  id        String     @id @default(uuid()) @db.Uuid
+  pollId    String     @map("poll_id") @db.Uuid
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  label     String
+  sortOrder Int        @map("sort_order")
+  votes     PollVote[]
+
+  @@unique([id, pollId])
+  @@unique([pollId, sortOrder])
+  @@map("poll_options")
+}
+
+model PollVote {
+  id            String     @id @default(uuid()) @db.Uuid
+  pollId        String     @map("poll_id") @db.Uuid
+  poll          Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  optionId      String     @map("option_id") @db.Uuid
+  option        PollOption @relation(fields: [optionId, pollId], references: [id, pollId], onDelete: Cascade)
+  flatId        String     @map("flat_id") @db.Uuid
+  flat          Flat       @relation(fields: [flatId], references: [id])
+  votedByUserId String     @map("voted_by_user_id") @db.Uuid
+  votedByUser   User       @relation(fields: [votedByUserId], references: [id])
+  createdAt     DateTime   @default(now()) @map("created_at")
+
+  // One flat, one vote — enforced by PostgreSQL even under concurrent requests.
+  @@unique([pollId, flatId])
+  @@index([optionId])
+  @@map("poll_votes")
 }

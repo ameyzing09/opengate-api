@@ -1,0 +1,6 @@
+export enum NoticeCategory {
+  GENERAL = 'GENERAL',
+  MAINTENANCE = 'MAINTENANCE',
+  EMERGENCY = 'EMERGENCY',
+  EVENT = 'EVENT',
+}

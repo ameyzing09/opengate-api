@@ -4,9 +4,12 @@ import { PINO_REDACT_PATHS } from './common/logging/pino-redact.config.js';
 import { AiWorkerModule } from './infrastructure/ai-worker/ai-worker.module.js';
 import { AuditModule } from './infrastructure/audit/audit.module.js';
 import { DatabaseModule } from './infrastructure/database/database.module.js';
+import { AuditLogsModule } from './modules/audit/audit-logs.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { GateModule } from './modules/gate/gate.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { NoticesModule } from './modules/notices/notices.module.js';
+import { PollsModule } from './modules/polls/polls.module.js';
 
 @Module({
   imports: [
@@ -24,6 +27,9 @@ import { HealthModule } from './modules/health/health.module.js';
     HealthModule,
     AuthModule,
     GateModule,
+    NoticesModule,
+    PollsModule,
+    AuditLogsModule,
   ],
 })
 export class AppModule {}

@@ -16,8 +16,34 @@ export class GateEntryRoleMapper extends BaseRoleMapper<
   }
 
   protected forGuard(domain: GateEntryDomain): GateEntryDto {
-    const dto = this.project(domain, true);
-    delete dto.note;
+    // Explicit ALLOWLIST: new columns never reach Guards unless added here.
+    // clientIdempotencyKey / isHighPriority are guard-originated or derived
+    // and are required for offline sync reconciliation.
+    const dto: GateEntryDto = {
+      id: domain.id,
+      clientIdempotencyKey: domain.clientIdempotencyKey,
+      flatId: domain.flatId,
+      wing: domain.wing,
+      flatNumber: domain.flatNumber,
+      entryType: domain.entryType,
+      status: domain.status,
+      isHighPriority: domain.entryType === GateEntryType.CHILD_EXIT,
+      isOfflineCaptured: domain.isOfflineCaptured,
+      clientCapturedAt: domain.clientCapturedAt.toISOString(),
+      createdAt: domain.createdAt.toISOString(),
+    };
+    if (domain.visitorName) {
+      dto.visitorName = domain.visitorName;
+    }
+    if (domain.deliveryPartner) {
+      dto.deliveryPartner = domain.deliveryPartner;
+    }
+    if (domain.vehicleNumber) {
+      dto.vehicleNumber = domain.vehicleNumber;
+    }
+    if (domain.decidedAt) {
+      dto.decidedAt = domain.decidedAt.toISOString();
+    }
     return dto;
   }
 

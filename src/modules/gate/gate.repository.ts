@@ -128,6 +128,7 @@ export class GateRepository extends BaseRepository {
           flatId: input.flatId,
           otpCode: input.otpCode,
           usedAt: null,
+          revokedAt: null,
           validFrom: { lte: input.now },
           validUntil: { gte: input.now },
         },

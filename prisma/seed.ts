@@ -1,9 +1,20 @@
-import { PrismaClient, Role } from '@prisma/client';
+import { NoticeCategory, PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
 const SEED_PASSWORD = 'Test@1234';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Fixed ids keep the seed idempotent.
+const NOTICE_WELCOME_ID = '5eed0001-0000-4000-8000-000000000001';
+const NOTICE_WATER_ID = '5eed0001-0000-4000-8000-000000000002';
+const POLL_ID = '5eed0002-0000-4000-8000-000000000001';
+const POLL_OPTIONS = [
+  { id: '5eed0003-0000-4000-8000-000000000001', label: 'Yes' },
+  { id: '5eed0003-0000-4000-8000-000000000002', label: 'No' },
+  { id: '5eed0003-0000-4000-8000-000000000003', label: 'Need more information' },
+] as const;
 
 async function main(): Promise<void> {
   const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
@@ -59,6 +70,12 @@ async function main(): Promise<void> {
       role: Role.RESIDENT,
       flatId: flatByLabel.get('B-304'),
     },
+    {
+      email: 'resident-a101@opengate.local',
+      displayName: 'Resident A-101',
+      role: Role.RESIDENT,
+      flatId: flatByLabel.get('A-101'),
+    },
   ] as const;
 
   for (const user of users) {
@@ -78,6 +95,56 @@ async function main(): Promise<void> {
         role: user.role,
         flatId: user.flatId ?? null,
       },
+    });
+  }
+
+  await seedCommunity();
+}
+
+async function seedCommunity(): Promise<void> {
+  const chairman = await prisma.user.findUniqueOrThrow({
+    where: { email: 'chairman@opengate.local' },
+  });
+  const notices = [
+    {
+      id: NOTICE_WELCOME_ID,
+      title: 'Welcome to OpenGate',
+      body: 'Use the app to approve visitors, create guest passes and follow society updates.',
+      category: NoticeCategory.GENERAL,
+      isPinned: true,
+    },
+    {
+      id: NOTICE_WATER_ID,
+      title: 'Water tank cleaning on Sunday',
+      body: 'Water supply will be paused from 10:00 to 14:00 for tank cleaning.',
+      category: NoticeCategory.MAINTENANCE,
+      isPinned: false,
+    },
+  ];
+  for (const notice of notices) {
+    await prisma.notice.upsert({
+      where: { id: notice.id },
+      create: { ...notice, createdByUserId: chairman.id },
+      update: {},
+    });
+  }
+
+  await prisma.poll.upsert({
+    where: { id: POLL_ID },
+    create: {
+      id: POLL_ID,
+      question: 'Install solar panels on the clubhouse roof?',
+      description: 'One vote per flat. Voting closes in one year (seed data).',
+      closesAt: new Date(Date.now() + 365 * DAY_MS),
+      createdByUserId: chairman.id,
+    },
+    update: {},
+  });
+  for (const [sortOrder, option] of POLL_OPTIONS.entries()) {
+    await prisma.pollOption.upsert({
+      where: { id: option.id },
+      create: { id: option.id, pollId: POLL_ID, label: option.label, sortOrder },
+      update: {},
     });
   }
 }
