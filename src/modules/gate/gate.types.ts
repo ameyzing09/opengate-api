@@ -58,6 +58,7 @@ export type GateEntryDto = {
   deliveryPartner?: DeliveryPartner;
   vehicleNumber?: string;
   note?: string;
+  hasPhoto: boolean;
   isHighPriority: boolean;
   isOfflineCaptured: boolean;
   clientCapturedAt: string;

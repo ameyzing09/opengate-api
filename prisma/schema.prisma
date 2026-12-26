@@ -64,15 +64,37 @@ model User {
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   refreshTokens      RefreshToken[]
-  gateEntriesLogged  GateEntry[]         @relation("GateEntryLoggedBy")
-  gateEntriesDecided GateEntry[]         @relation("GateEntryDecidedBy")
+  gateEntriesLogged  GateEntry[]           @relation("GateEntryLoggedBy")
+  gateEntriesDecided GateEntry[]           @relation("GateEntryDecidedBy")
   guestPassesCreated GuestPass[]
   noticesCreated     Notice[]
   noticeReadReceipts NoticeReadReceipt[]
   pollsCreated       Poll[]
   pollVotesCast      PollVote[]
+  attendanceRecorded DailyHelpAttendance[]
 
   @@map("users")
+}
+
+enum DailyHelpRole {
+  MAID
+  COOK
+  DRIVER
+  NANNY
+  GARDENER
+  OTHER
+}
+
+enum AttendanceDirection {
+  IN
+  OUT
+}
+
+enum VehicleType {
+  TWO_WHEELER
+  FOUR_WHEELER
+  EV
+  OTHER
 }
 
 model Flat {
@@ -85,6 +107,8 @@ model Flat {
   guestPasses        GuestPass[]
   noticeReadReceipts NoticeReadReceipt[]
   pollVotes          PollVote[]
+  dailyHelpLinks     DailyHelpFlatLink[]
+  vehicles           Vehicle[]
   createdAt          DateTime            @default(now()) @map("created_at")
   updatedAt          DateTime            @updatedAt @map("updated_at")
 
@@ -237,4 +261,64 @@ model PollVote {
   @@unique([pollId, flatId])
   @@index([optionId])
   @@map("poll_votes")
+}
+
+model DailyHelpStaff {
+  id          String                @id @default(uuid()) @db.Uuid
+  fullName    String                @map("full_name")
+  role        DailyHelpRole
+  // PII: never projected to Guards or Residents (committee only).
+  phone       String?
+  pinCode     String                @unique @map("pin_code") @db.VarChar(6)
+  qrCodeToken String                @unique @default(uuid()) @map("qr_code_token") @db.Uuid
+  isActive    Boolean               @default(true) @map("is_active")
+  createdAt   DateTime              @default(now()) @map("created_at")
+  flatLinks   DailyHelpFlatLink[]
+  attendance  DailyHelpAttendance[]
+
+  @@map("daily_help_staff")
+}
+
+model DailyHelpFlatLink {
+  id        String         @id @default(uuid()) @db.Uuid
+  staffId   String         @map("staff_id") @db.Uuid
+  staff     DailyHelpStaff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  flatId    String         @map("flat_id") @db.Uuid
+  flat      Flat           @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  @@unique([staffId, flatId])
+  @@index([flatId])
+  @@map("daily_help_flat_links")
+}
+
+model DailyHelpAttendance {
+  id                   String              @id @default(uuid()) @db.Uuid
+  staffId              String              @map("staff_id") @db.Uuid
+  staff                DailyHelpStaff      @relation(fields: [staffId], references: [id])
+  direction            AttendanceDirection
+  recordedByGuardId    String              @map("recorded_by_guard_id") @db.Uuid
+  recordedByGuard      User                @relation(fields: [recordedByGuardId], references: [id])
+  clientIdempotencyKey String              @unique @map("client_idempotency_key") @db.Uuid
+  recordedAt           DateTime            @default(now()) @map("recorded_at")
+
+  @@index([staffId, recordedAt(sort: Desc)])
+  @@index([recordedAt])
+  @@map("daily_help_attendance")
+}
+
+model Vehicle {
+  id            String      @id @default(uuid()) @db.Uuid
+  flatId        String      @map("flat_id") @db.Uuid
+  flat          Flat        @relation(fields: [flatId], references: [id])
+  plateNumber   String      @unique @map("plate_number")
+  displayPlate  String      @map("display_plate")
+  vehicleType   VehicleType @map("vehicle_type")
+  makeModel     String?     @map("make_model")
+  stickerNumber String?     @unique @map("sticker_number")
+  isActive      Boolean     @default(true) @map("is_active")
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  @@index([flatId])
+  @@map("vehicles")
 }

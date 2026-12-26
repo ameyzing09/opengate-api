@@ -24,6 +24,7 @@ const GUARD_ALLOWLIST = [
   'deliveryPartner',
   'vehicleNumber',
   'isHighPriority',
+  'hasPhoto',
   'isOfflineCaptured',
   'clientCapturedAt',
   'decidedAt',

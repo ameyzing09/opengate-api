@@ -112,6 +112,12 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-opengate}:${POSTGRES_PASSWORD:-changeme-local-only}@postgres:5432/${POSTGRES_DB:-opengate}?schema=public
       JWT_SECRET: ${JWT_SECRET:-local-dev-change-me}
       AI_WORKER_ENABLED: 'false'
+      STORAGE_DRIVER: minio
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: '9000'
+      MINIO_USE_SSL: 'false'
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-changeme-local-only}
     depends_on:
       postgres:
         condition: service_healthy

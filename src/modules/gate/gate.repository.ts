@@ -4,10 +4,9 @@ import {
   GateEntryStatus as PrismaGateEntryStatus,
   GateEntryType as PrismaGateEntryType,
 } from '@prisma/client';
-import { DeliveryPartner } from '../../common/enums/delivery-partner.enum.js';
 import { GateEntryStatus } from '../../common/enums/gate-entry-status.enum.js';
-import { GateEntryType } from '../../common/enums/gate-entry-type.enum.js';
 import { OccupancyStatus } from '../../common/enums/occupancy-status.enum.js';
+import { mapPrismaError } from '../../common/filters/map-prisma-error.js';
 import { BaseRepository } from '../../infrastructure/database/base.repository.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import type {
@@ -15,6 +14,7 @@ import type {
   FlatDirectoryDomain,
   GateEntryDomain,
 } from './gate.types.js';
+import { toGateEntryDomain } from './mappers/gate-entry-row.mapper.js';
 
 @Injectable()
 export class GateRepository extends BaseRepository {
@@ -59,6 +59,16 @@ export class GateRepository extends BaseRepository {
   }
 
   async createEntry(input: CreateGateEntryInput): Promise<GateEntryDomain> {
+    try {
+      return await this.insertEntry(input);
+    } catch (error) {
+      throw mapPrismaError(error) ?? error;
+    }
+  }
+
+  private async insertEntry(
+    input: CreateGateEntryInput,
+  ): Promise<GateEntryDomain> {
     const row = await this.prisma.gateEntry.create({
       data: {
         clientIdempotencyKey: input.clientIdempotencyKey,
@@ -157,44 +167,7 @@ export class GateRepository extends BaseRepository {
     });
   }
 
-  private toDomain(row: {
-    id: string;
-    clientIdempotencyKey: string;
-    flatId: string;
-    loggedByGuardId: string;
-    decidedByResidentId: string | null;
-    entryType: string;
-    status: string;
-    visitorName: string | null;
-    deliveryPartner: string | null;
-    vehicleNumber: string | null;
-    note: string | null;
-    photoObjectKey: string | null;
-    isOfflineCaptured: boolean;
-    clientCapturedAt: Date;
-    decidedAt: Date | null;
-    createdAt: Date;
-    flat: { wing: string; flatNumber: string };
-  }): GateEntryDomain {
-    return {
-      id: row.id,
-      clientIdempotencyKey: row.clientIdempotencyKey,
-      flatId: row.flatId,
-      wing: row.flat.wing,
-      flatNumber: row.flat.flatNumber,
-      loggedByGuardId: row.loggedByGuardId,
-      decidedByResidentId: row.decidedByResidentId,
-      entryType: row.entryType as GateEntryType,
-      status: row.status as GateEntryStatus,
-      visitorName: row.visitorName,
-      deliveryPartner: (row.deliveryPartner as DeliveryPartner | null) ?? null,
-      vehicleNumber: row.vehicleNumber,
-      note: row.note,
-      photoObjectKey: row.photoObjectKey,
-      isOfflineCaptured: row.isOfflineCaptured,
-      clientCapturedAt: row.clientCapturedAt,
-      decidedAt: row.decidedAt,
-      createdAt: row.createdAt,
-    };
+  private toDomain(row: Parameters<typeof toGateEntryDomain>[0]): GateEntryDomain {
+    return toGateEntryDomain(row);
   }
 }

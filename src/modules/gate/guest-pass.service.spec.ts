@@ -25,6 +25,7 @@ import {
 import { GateController } from './gate.controller.js';
 import { GatePassRepository } from './gate-pass.repository.js';
 import { GatePassService } from './gate-pass.service.js';
+import { GatePhotoService } from './gate-photo.service.js';
 import { GuestPassStatus } from './gate-pass.types.js';
 import { createGuestPassMemory } from './guest-pass.integration-memory.js';
 import { GateRepository } from './gate.repository.js';
@@ -90,6 +91,7 @@ describe('Guest pass API (integration)', () => {
       providers: [
         GateService,
         GatePassService,
+        { provide: GatePhotoService, useValue: {} },
         RbacGuard,
         Reflector,
         noopAuditProvider,

@@ -10,6 +10,7 @@ import {
   buildFromHttpException,
   buildInternalServerError,
 } from './build-http-error-response.js';
+import { mapPrismaError } from './map-prisma-error.js';
 import type { HttpErrorResponse } from './http-error-response.interface.js';
 
 @Catch()
@@ -27,6 +28,11 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
   private toErrorPayload(exception: unknown): HttpErrorResponse {
     if (exception instanceof HttpException) {
       return buildFromHttpException(exception);
+    }
+
+    const mapped = mapPrismaError(exception);
+    if (mapped) {
+      return buildFromHttpException(mapped);
     }
 
     this.logUnhandled(exception);

@@ -8,11 +8,18 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import type { FastifyReply } from 'fastify';
+import {
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiOkResponse,
+  ApiProduces,
+  ApiTags,
+} from '@nestjs/swagger';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Role } from '../../common/enums/role.enum.js';
 import { CurrentUser } from '../../common/security/current-user.decorator.js';
 import { JwtAuthGuard } from '../../common/security/jwt-auth.guard.js';
@@ -25,6 +32,8 @@ import { GateEntryDecisionDto } from './dto/decision.dto.js';
 import { SyncBatchDto } from './dto/sync-batch.dto.js';
 import { VerifyGuestPassDto } from './dto/verify-pass.dto.js';
 import { GatePassService } from './gate-pass.service.js';
+import { GatePhotoService } from './gate-photo.service.js';
+import { readUploadedFile } from './read-upload.util.js';
 import { GateService } from './gate.service.js';
 import type { GuestPassDto } from './gate-pass.types.js';
 import type { FlatDirectoryDto, GateEntryDto } from './gate.types.js';
@@ -37,6 +46,7 @@ export class GateController {
   constructor(
     private readonly gateService: GateService,
     private readonly passService: GatePassService,
+    private readonly photoService: GatePhotoService,
   ) {}
 
   @Get('flats-directory')
@@ -60,6 +70,29 @@ export class GateController {
   ): Promise<GateEntryDto> {
     const { entry } = await this.gateService.createEntry(user, body);
     return entry;
+  }
+
+  @Post('photos')
+  @Roles(Role.GUARD)
+  @ApiConsumes('multipart/form-data')
+  async uploadPhoto(@Req() req: FastifyRequest): Promise<{ photoObjectKey: string }> {
+    return this.photoService.upload(await readUploadedFile(req));
+  }
+
+  @Get('entries/:id/photo')
+  @Roles(Role.GUARD, Role.RESIDENT, Role.CHAIRMAN, Role.SECRETARY)
+  @ApiProduces('image/jpeg', 'image/png', 'image/webp')
+  async getPhoto(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    const photo = await this.photoService.fetch(user, id);
+    void reply
+      .header('Content-Type', photo.contentType)
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('Cache-Control', 'private, max-age=300')
+      .send(photo.body);
   }
 
   @Post('entries/sync-batch')
@@ -112,7 +145,7 @@ export class GateController {
   @Roles(Role.RESIDENT)
   decide(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: GateEntryDecisionDto,
   ): Promise<GateEntryDto> {
     return this.gateService.decide(user, id, body);

@@ -3,6 +3,15 @@ export interface StoredObjectRef {
   key: string;
 }
 
+export interface StoredObject {
+  body: Buffer;
+  contentType: string;
+}
+
+/**
+ * Private object storage. Deliberately exposes NO URL generation: bytes are
+ * only ever served through authenticated API routes.
+ */
 export interface IObjectStorage {
   putObject(
     bucket: string,
@@ -10,7 +19,7 @@ export interface IObjectStorage {
     body: Buffer,
     contentType: string,
   ): Promise<StoredObjectRef>;
-  getSignedUrl(bucket: string, key: string, expiresSeconds: number): Promise<string>;
+  getObject(bucket: string, key: string): Promise<StoredObject | null>;
 }
 
 export const OBJECT_STORAGE = Symbol('IObjectStorage');

@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import {
   FastifyAdapter,
@@ -16,9 +17,13 @@ import { DatabaseModule } from '../../src/infrastructure/database/database.modul
 import { PrismaService } from '../../src/infrastructure/database/prisma.service.js';
 import { AuditLogsModule } from '../../src/modules/audit/audit-logs.module.js';
 import { AuthModule } from '../../src/modules/auth/auth.module.js';
+import { DailyHelpModule } from '../../src/modules/daily-help/daily-help.module.js';
+import { VehiclesModule } from '../../src/modules/vehicles/vehicles.module.js';
 import { GateModule } from '../../src/modules/gate/gate.module.js';
 import { NoticesModule } from '../../src/modules/notices/notices.module.js';
 import { PollsModule } from '../../src/modules/polls/polls.module.js';
+
+process.env.STORAGE_DRIVER ??= 'memory';
 
 export const HOUR = 60 * 60 * 1000;
 const PASSWORD = 'Test@1234';
@@ -72,6 +77,8 @@ export async function bootCommunityApp(): Promise<CommunityHarness> {
       NoticesModule,
       PollsModule,
       AuditLogsModule,
+      DailyHelpModule,
+      VehiclesModule,
     ],
   }).compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(
@@ -79,6 +86,7 @@ export async function bootCommunityApp(): Promise<CommunityHarness> {
   );
   const fastify = app.getHttpAdapter().getInstance();
   await fastify.register(cookie);
+  await fastify.register(multipart, { limits: { fileSize: 2 * 1024 * 1024 } });
   app.useGlobalFilters(new GlobalHttpExceptionFilter());
   app.useGlobalInterceptors(new ApiVersionInterceptor());
   app.useGlobalPipes(
