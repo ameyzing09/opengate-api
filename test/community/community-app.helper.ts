@@ -15,13 +15,15 @@ import { ApiVersionInterceptor } from '../../src/common/interceptors/api-version
 import { AuditModule } from '../../src/infrastructure/audit/audit.module.js';
 import { DatabaseModule } from '../../src/infrastructure/database/database.module.js';
 import { PrismaService } from '../../src/infrastructure/database/prisma.service.js';
+import { AmenitiesModule } from '../../src/modules/amenities/amenities.module.js';
 import { AuditLogsModule } from '../../src/modules/audit/audit-logs.module.js';
 import { AuthModule } from '../../src/modules/auth/auth.module.js';
 import { DailyHelpModule } from '../../src/modules/daily-help/daily-help.module.js';
-import { VehiclesModule } from '../../src/modules/vehicles/vehicles.module.js';
 import { GateModule } from '../../src/modules/gate/gate.module.js';
+import { HelpdeskModule } from '../../src/modules/helpdesk/helpdesk.module.js';
 import { NoticesModule } from '../../src/modules/notices/notices.module.js';
 import { PollsModule } from '../../src/modules/polls/polls.module.js';
+import { VehiclesModule } from '../../src/modules/vehicles/vehicles.module.js';
 
 process.env.STORAGE_DRIVER ??= 'memory';
 
@@ -79,6 +81,8 @@ export async function bootCommunityApp(): Promise<CommunityHarness> {
       AuditLogsModule,
       DailyHelpModule,
       VehiclesModule,
+      HelpdeskModule,
+      AmenitiesModule,
     ],
   }).compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(
