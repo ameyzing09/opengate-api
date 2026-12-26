@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { GateEntryStatus } from '../../../common/enums/gate-entry-status.enum.js';
 import { GateEntryType } from '../../../common/enums/gate-entry-type.enum.js';
@@ -87,7 +88,7 @@ describe('GateEntryRoleMapper guard allowlist', () => {
   it('fails closed for an unknown role', () => {
     expect(() =>
       mapper.mapForRole('INTRUDER' as Role, domain()),
-    ).toThrow('Unsupported role projection');
+    ).toThrow(ForbiddenException);
   });
 
   it('keeps note visible to committee roles', () => {

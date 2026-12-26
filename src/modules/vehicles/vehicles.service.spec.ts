@@ -1,4 +1,9 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
 import { Role } from '../../common/enums/role.enum.js';
 import { VehicleType } from '../../common/enums/vehicle-type.enum.js';
@@ -138,6 +143,27 @@ describe('VehiclesService', () => {
     expect(repo.searchByPlate).toHaveBeenCalledWith('AB12');
     expect(JSON.stringify(result)).not.toMatch(/phone|email|owner|kyc/i);
     await expect(service.search(user(Role.GUARD), '-')).rejects.toThrow();
+  });
+
+  it('partial plate search matches normalized plates and returns wing + flat', async () => {
+    const { service, repo } = setup();
+    const hits = await service.search(user(Role.GUARD), '1234');
+    expect(repo.searchByPlate).toHaveBeenCalledWith('1234');
+    expect(hits[0]).toMatchObject({ wing: 'B', flatNumber: '304' });
+  });
+
+  it('duplicate plate surfaces 409 PLATE_EXISTS', async () => {
+    const { service, repo } = setup();
+    repo.create.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('unique', {
+        code: 'P2002',
+        clientVersion: 'test',
+        meta: { target: ['plate_number'] },
+      }),
+    );
+    await expect(service.create(user(Role.RESIDENT, FLAT_A), base)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
   });
 
   it('my-flat requires a flat', async () => {
