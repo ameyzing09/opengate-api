@@ -1,5 +1,6 @@
 import { NoticeCategory, PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import { seedDailyHelpAndVehicles } from './seed-daily-help.js';
 
 const prisma = new PrismaClient();
 
@@ -99,6 +100,7 @@ async function main(): Promise<void> {
   }
 
   await seedCommunity();
+  await seedDailyHelpAndVehicles(prisma, flatByLabel);
 }
 
 async function seedCommunity(): Promise<void> {

@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
@@ -11,6 +12,7 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { GlobalHttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { ApiVersionInterceptor } from './common/interceptors/api-version.interceptor.js';
+import { MAX_IMAGE_BYTES } from './infrastructure/storage/image-upload.validator.js';
 import { getAppVersion } from './common/version/get-app-version.js';
 
 async function bootstrap(): Promise<void> {
@@ -21,6 +23,9 @@ async function bootstrap(): Promise<void> {
   );
 
   await app.register(cookie);
+  await app.register(multipart, {
+    limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+  });
   app.useLogger(app.get(Logger));
   app.useGlobalFilters(new GlobalHttpExceptionFilter());
   app.useGlobalInterceptors(new ApiVersionInterceptor());

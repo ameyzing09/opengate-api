@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { GateEntryStatus } from '../../../common/enums/gate-entry-status.enum.js';
 import { GateEntryType } from '../../../common/enums/gate-entry-type.enum.js';
@@ -17,6 +18,7 @@ const GUARD_ALLOWLIST = [
   'deliveryPartner',
   'vehicleNumber',
   'isHighPriority',
+  'hasPhoto',
   'isOfflineCaptured',
   'clientCapturedAt',
   'decidedAt',
@@ -70,6 +72,23 @@ describe('GateEntryRoleMapper guard allowlist', () => {
     expect(dto.loggedByGuardId).toBeUndefined();
     expect(dto.wing).toBe('A');
     expect(dto.visitorName).toBe('Visitor');
+  });
+
+  it('exposes only a hasPhoto boolean, never the storage key', () => {
+    for (const role of [Role.GUARD, Role.RESIDENT, Role.CHAIRMAN]) {
+      const dto = mapper.mapForRole(role, domain());
+      expect(dto.hasPhoto).toBe(true);
+      expect(JSON.stringify(dto)).not.toContain('kyc/secret.jpg');
+    }
+    expect(
+      mapper.mapForRole(Role.GUARD, domain({ photoObjectKey: null })).hasPhoto,
+    ).toBe(false);
+  });
+
+  it('fails closed for an unknown role', () => {
+    expect(() =>
+      mapper.mapForRole('INTRUDER' as Role, domain()),
+    ).toThrow(ForbiddenException);
   });
 
   it('keeps note visible to committee roles', () => {

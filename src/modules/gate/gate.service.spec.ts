@@ -25,6 +25,7 @@ import { RbacGuard } from '../../common/security/rbac.guard.js';
 import { GateController } from './gate.controller.js';
 import { GateDecisionService } from './gate-decision.service.js';
 import { GatePassService } from './gate-pass.service.js';
+import { GatePhotoService } from './gate-photo.service.js';
 import { GateService } from './gate.service.js';
 import { GateRepository } from './gate.repository.js';
 import type {
@@ -229,6 +230,7 @@ describe('Gate API (integration)', () => {
         { provide: GateRepository, useValue: memory.repo },
         { provide: GateDecisionService, useValue: { decide: vi.fn() } },
         { provide: GatePassService, useValue: {} },
+        { provide: GatePhotoService, useValue: {} },
       ],
     })
       .overrideGuard(JwtAuthGuard)

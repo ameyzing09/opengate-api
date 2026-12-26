@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { RedactedPhone } from '../domain/redacted-phone.vo.js';
 import { Role } from '../enums/role.enum.js';
@@ -30,5 +31,11 @@ describe('ResidentProfileMapper / BaseRoleMapper', () => {
     const dto = mapper.mapForRole(Role.CHAIRMAN, domain);
     expect(dto.phone).toBe('9876543210');
     expect(dto.email).toBe('resident@example.com');
+  });
+
+  it('throws ForbiddenException for an unmapped role', () => {
+    expect(() =>
+      mapper.mapForRole('UNKNOWN' as Role, domain),
+    ).toThrow(ForbiddenException);
   });
 });
