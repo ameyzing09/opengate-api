@@ -10,6 +10,22 @@ const CLUBHOUSE_ID = '5eed0006-0000-4000-8000-000000000001';
 const COURT_ID = '5eed0006-0000-4000-8000-000000000002';
 const TICKET_ID = '5eed0007-0000-4000-8000-000000000001';
 const BOOKING_ID = '5eed0008-0000-4000-8000-000000000001';
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/** Clubhouse seed slot: 10:00–12:00 IST, two calendar days from `now`. */
+export function seedClubhouseWindow(now = new Date()): {
+  startsAt: Date;
+  endsAt: Date;
+} {
+  const twoDaysAheadIst = new Date(
+    now.getTime() + IST_OFFSET_MS + 2 * 24 * 60 * 60 * 1000,
+  );
+  const day = twoDaysAheadIst.toISOString().slice(0, 10);
+  return {
+    startsAt: new Date(`${day}T10:00:00.000+05:30`),
+    endsAt: new Date(`${day}T12:00:00.000+05:30`),
+  };
+}
 
 export async function seedHelpdeskAndAmenities(
   prisma: PrismaClient,
@@ -68,6 +84,7 @@ export async function seedHelpdeskAndAmenities(
     update: {},
   });
 
+  const slot = seedClubhouseWindow();
   await prisma.amenityBooking.upsert({
     where: { id: BOOKING_ID },
     create: {
@@ -75,11 +92,15 @@ export async function seedHelpdeskAndAmenities(
       amenityId: CLUBHOUSE_ID,
       flatId: a101,
       bookedByUserId: residentA.id,
-      startsAt: new Date('2027-01-15T04:30:00.000Z'),
-      endsAt: new Date('2027-01-15T06:30:00.000Z'),
+      startsAt: slot.startsAt,
+      endsAt: slot.endsAt,
       purpose: 'Family gathering',
       status: AmenityBookingStatus.CONFIRMED,
     },
-    update: {},
+    update: {
+      startsAt: slot.startsAt,
+      endsAt: slot.endsAt,
+      status: AmenityBookingStatus.CONFIRMED,
+    },
   });
 }
