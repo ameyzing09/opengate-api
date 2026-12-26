@@ -4,6 +4,17 @@ Release version is **`package.json` → `version`** (semver). It appears on ever
 
 Bump rules for agents and deploys: [`.cursor/rules/00-backend-core.mdc`](.cursor/rules/00-backend-core.mdc) and [`deploy/README.md`](deploy/README.md#api-release-version-packagejson).
 
+## [0.4.0] — 2026-12-27
+
+Phase 1 Feature 4 (Module B): helpdesk / complaint tracker and amenity booking.
+
+### Added
+
+- Helpdesk tickets with a fail-closed state machine, private `helpdesk-photos` bucket, and authenticated photo streaming (no storage keys in JSON).
+- Amenities and bookings with a PostgreSQL `EXCLUDE USING gist` overlap lock; `23P01` maps to `409 BOOKING_SLOT_CONFLICT`.
+- Resident calendar privacy wall: other flats expose occupancy only.
+- Migration `20261227010000_phase1_helpdesk_amenities`; seed amenities, one B-304 ticket, one A-101 booking.
+
 ## [0.3.0] — 2026-12-26
 
 Phase 1 Feature 3 (Module A completion): MinIO visitor photos, daily help attendance, vehicle sticker directory.

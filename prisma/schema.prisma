@@ -72,6 +72,10 @@ model User {
   pollsCreated       Poll[]
   pollVotesCast      PollVote[]
   attendanceRecorded DailyHelpAttendance[]
+  helpdeskTicketsRaised   HelpdeskTicket[]  @relation("HelpdeskRaisedBy")
+  helpdeskTicketsAssigned HelpdeskTicket[]  @relation("HelpdeskAssignedBy")
+  amenityBookings         AmenityBooking[]  @relation("AmenityBookedBy")
+  amenityBookingsCancelled AmenityBooking[] @relation("AmenityCancelledBy")
 
   @@map("users")
 }
@@ -109,6 +113,8 @@ model Flat {
   pollVotes          PollVote[]
   dailyHelpLinks     DailyHelpFlatLink[]
   vehicles           Vehicle[]
+  helpdeskTickets    HelpdeskTicket[]
+  amenityBookings    AmenityBooking[]
   createdAt          DateTime            @default(now()) @map("created_at")
   updatedAt          DateTime            @updatedAt @map("updated_at")
 
@@ -321,4 +327,107 @@ model Vehicle {
 
   @@index([flatId])
   @@map("vehicles")
+}
+
+enum HelpdeskCategory {
+  PLUMBING
+  ELECTRICAL
+  LIFT
+  HOUSEKEEPING
+  SECURITY
+  OTHER
+}
+
+enum HelpdeskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum HelpdeskStatus {
+  OPEN
+  IN_PROGRESS
+  ESCALATED
+  RESOLVED
+  CLOSED
+  CANCELLED
+}
+
+enum AmenityBookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model HelpdeskTicket {
+  id                 String            @id @default(uuid()) @db.Uuid
+  ticketNumber       String            @unique @map("ticket_number")
+  flatId             String            @map("flat_id") @db.Uuid
+  flat               Flat              @relation(fields: [flatId], references: [id])
+  raisedByUserId     String            @map("raised_by_user_id") @db.Uuid
+  raisedByUser       User              @relation("HelpdeskRaisedBy", fields: [raisedByUserId], references: [id])
+  category           HelpdeskCategory
+  priority           HelpdeskPriority
+  status             HelpdeskStatus    @default(OPEN)
+  title              String            @db.VarChar(120)
+  description        String            @db.VarChar(1500)
+  issuePhotoKey      String?           @map("issue_photo_key")
+  assignedToName     String?           @map("assigned_to_name")
+  assignedByUserId   String?           @map("assigned_by_user_id") @db.Uuid
+  assignedByUser     User?             @relation("HelpdeskAssignedBy", fields: [assignedByUserId], references: [id])
+  resolutionNote     String?           @map("resolution_note")
+  resolutionPhotoKey String?           @map("resolution_photo_key")
+  resolvedAt         DateTime?         @map("resolved_at")
+  rating             Int?
+  ratingComment      String?           @map("rating_comment") @db.VarChar(500)
+  ratedAt            DateTime?         @map("rated_at")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  @@index([flatId, status])
+  @@index([status, category])
+  @@index([createdAt(sort: Desc)])
+  @@map("helpdesk_tickets")
+}
+
+model Amenity {
+  id                  String           @id @default(uuid()) @db.Uuid
+  name                String           @unique
+  description         String?
+  location            String?
+  openMinute          Int              @map("open_minute")
+  closeMinute         Int              @map("close_minute")
+  slotDurationMinutes Int              @default(60) @map("slot_duration_minutes")
+  maxBookingHours     Int              @default(4) @map("max_booking_hours")
+  maxAdvanceDays      Int              @default(30) @map("max_advance_days")
+  isActive            Boolean          @default(true) @map("is_active")
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
+  bookings            AmenityBooking[]
+
+  @@index([isActive])
+  @@map("amenities")
+}
+
+model AmenityBooking {
+  id                 String                @id @default(uuid()) @db.Uuid
+  amenityId          String                @map("amenity_id") @db.Uuid
+  amenity            Amenity               @relation(fields: [amenityId], references: [id])
+  flatId             String                @map("flat_id") @db.Uuid
+  flat               Flat                  @relation(fields: [flatId], references: [id])
+  bookedByUserId     String                @map("booked_by_user_id") @db.Uuid
+  bookedByUser       User                  @relation("AmenityBookedBy", fields: [bookedByUserId], references: [id])
+  startsAt           DateTime              @map("starts_at") @db.Timestamptz
+  endsAt             DateTime              @map("ends_at") @db.Timestamptz
+  purpose            String?               @db.VarChar(200)
+  status             AmenityBookingStatus  @default(CONFIRMED)
+  cancelledByUserId  String?               @map("cancelled_by_user_id") @db.Uuid
+  cancelledByUser    User?                 @relation("AmenityCancelledBy", fields: [cancelledByUserId], references: [id])
+  cancelReason       String?               @map("cancel_reason")
+  createdAt          DateTime              @default(now()) @map("created_at")
+  updatedAt          DateTime              @updatedAt @map("updated_at")
+
+  @@index([amenityId, startsAt])
+  @@index([flatId, startsAt])
+  @@index([status])
+  @@map("amenity_bookings")
 }
