@@ -318,7 +318,10 @@ describe('Phase 1 Feature 1 — privacy wall, RBAC, audit immutability (e2e)', (
       .set('Authorization', `Bearer ${residentA101Token}`)
       .expect(200);
 
-    const ids = (pending.body as { id: string }[]).map((e) => e.id);
+    // ApiVersionInterceptor wraps array bodies as { data, version }.
+    const ids = (pending.body as { data: { id: string }[] }).data.map(
+      (e) => e.id,
+    );
     expect(ids).not.toContain(b304PendingEntryId);
 
     const decision = await request(server)
