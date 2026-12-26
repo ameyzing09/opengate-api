@@ -4,6 +4,22 @@ Release version is **`package.json` → `version`** (semver). It appears on ever
 
 Bump rules for agents and deploys: [`.cursor/rules/00-backend-core.mdc`](.cursor/rules/00-backend-core.mdc) and [`deploy/README.md`](deploy/README.md#api-release-version-packagejson).
 
+## [0.3.0] — 2026-12-26
+
+Phase 1 Feature 3 (Module A completion): MinIO visitor photos, daily help attendance, vehicle sticker directory.
+
+### Added
+
+- Private object storage: `MinioObjectStorage` (env `MINIO_*`) and `InMemoryObjectStorage` (`STORAGE_DRIVER=memory`). No public/presigned URLs; uploads verified by magic bytes (JPEG/PNG/WebP, 2MB), server-generated keys.
+- `POST /api/v1/gate/photos` (Guard), `GET /api/v1/gate/entries/:id/photo` (flat-scoped, `nosniff`, private cache). Gate entries expose `hasPhoto` only.
+- Daily help: `/api/v1/daily-help` (create, list, flat link/unlink, `check-in-out`, `my-flat/logs`). Guards never see phone/PIN/QR.
+- Vehicles: `/api/v1/vehicles` (create, patch, delete, `search`, `my-flat`). Guard projection is plate/type/model/sticker/wing/flat only.
+- Migration `20261226140000_phase1_daily_help_vehicles`; seed data for B-304 staff and two vehicles.
+
+### Fixed
+
+- `BaseRoleMapper` now fails closed (403) on unknown roles.
+- Prisma FK violation (`P2003`) maps to `400 INVALID_FLAT` / `INVALID_REFERENCE` instead of 500.
 ## [0.2.0] — 2026-12-26
 
 Phase 1 Feature 2: resident guest passes, notice board, polls, Chairman audit viewer.

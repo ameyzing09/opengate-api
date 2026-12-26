@@ -6,9 +6,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MinLength,
 } from 'class-validator';
 import { DeliveryPartner } from '../../../common/enums/delivery-partner.enum.js';
+import { PHOTO_KEY_PATTERN } from '../../../infrastructure/storage/image-upload.validator.js';
 import { GateEntryType } from '../../../common/enums/gate-entry-type.enum.js';
 
 export class CreateGateEntryDto {
@@ -47,7 +49,7 @@ export class CreateGateEntryDto {
 
   @ApiProperty({ required: false })
   @IsOptional()
-  @IsString()
+  @Matches(PHOTO_KEY_PATTERN)
   photoObjectKey?: string;
 
   @ApiProperty({ default: false })

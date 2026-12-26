@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Role } from '../enums/role.enum.js';
 import { RedactedPhone } from '../domain/redacted-phone.vo.js';
 
@@ -13,7 +14,7 @@ export abstract class BaseRoleMapper<TDomain, TDto> {
       case Role.RESIDENT:
         return this.forResident(domain);
       default:
-        return this.forResident(domain);
+        throw new ForbiddenException('Unsupported role projection');
     }
   }
 
