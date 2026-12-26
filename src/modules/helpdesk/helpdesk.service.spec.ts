@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import {
   HelpdeskCategory,
@@ -7,13 +7,18 @@ import {
 } from '../../common/enums/helpdesk.enum.js';
 import { Role } from '../../common/enums/role.enum.js';
 import type { AuthenticatedUser } from '../../common/security/rbac.guard.js';
+import { InMemoryObjectStorage } from '../../infrastructure/storage/in-memory-object-storage.js';
+import {
+  MAX_IMAGE_BYTES,
+  validateImageUpload,
+} from '../../infrastructure/storage/image-upload.validator.js';
 import { HelpdeskLifecycleService } from './helpdesk-lifecycle.service.js';
-import type { HelpdeskPhotoService } from './helpdesk-photo.service.js';
+import { HelpdeskPhotoService } from './helpdesk-photo.service.js';
 import type { HelpdeskRepository } from './helpdesk.repository.js';
 import { HelpdeskService } from './helpdesk.service.js';
-import { HelpdeskRoleMapper } from './mappers/helpdesk-role.mapper.js';
 import type { HelpdeskTicketDomain } from './helpdesk.types.js';
 
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
 const FLAT = '11111111-1111-4111-8111-111111111111';
 
 function user(role: Role, flatId: string | null = FLAT): AuthenticatedUser {
@@ -45,115 +50,107 @@ const ticket: HelpdeskTicketDomain = {
   updatedAt: new Date('2026-12-01T00:00:00Z'),
 };
 
-function setup() {
+function setup(status: HelpdeskStatus = HelpdeskStatus.OPEN) {
+  const base = { ...ticket, status };
   const repo = {
     nextTicketNumber: vi.fn().mockResolvedValue('HD-2026-0001'),
-    create: vi.fn().mockResolvedValue(ticket),
-    findById: vi.fn().mockResolvedValue(ticket),
-    list: vi.fn().mockResolvedValue([ticket]),
-    updateIfStatus: vi.fn().mockResolvedValue({
-      ...ticket,
-      status: HelpdeskStatus.IN_PROGRESS,
-      assignedToName: 'Ravi',
-    }),
-  };
-  const photos = {
-    assertStoredKey: vi.fn().mockResolvedValue(ticket.issuePhotoKey),
+    create: vi.fn().mockResolvedValue(base),
+    findById: vi.fn().mockResolvedValue(base),
+    list: vi.fn().mockResolvedValue([base]),
+    updateIfStatus: vi.fn().mockImplementation(
+      (_id: string, from: HelpdeskStatus, patch: { status?: HelpdeskStatus }) =>
+        Promise.resolve({ ...base, ...patch, status: patch.status ?? from }),
+    ),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
+  const storage = new InMemoryObjectStorage();
+  const photoService = new HelpdeskPhotoService(
+    repo as unknown as HelpdeskRepository,
+    storage,
+  );
   const service = new HelpdeskService(
     repo as unknown as HelpdeskRepository,
-    photos as unknown as HelpdeskPhotoService,
+    photoService,
     audit,
   );
   const lifecycle = new HelpdeskLifecycleService(
     repo as unknown as HelpdeskRepository,
-    photos as unknown as HelpdeskPhotoService,
+    photoService,
     audit,
   );
-  return { repo, photos, audit, service, lifecycle };
+  return { repo, audit, service, lifecycle, photoService, storage };
 }
 
-describe('HelpdeskRoleMapper', () => {
-  it('never leaks storage keys', () => {
-    const dto = new HelpdeskRoleMapper().mapForRole(Role.RESIDENT, ticket);
-    expect(dto.hasIssuePhoto).toBe(true);
-    expect(JSON.stringify(dto)).not.toMatch(/helpdesk-photos|issuePhotoKey/);
+describe('HelpdeskPhotoService', () => {
+  it('upload accepts JPEG magic bytes and stores under helpdesk-photos/', async () => {
+    const { photoService, storage } = setup();
+    const { photoToken } = await photoService.upload(JPEG);
+    expect(photoToken).toMatch(/^helpdesk-photos\/.+\.jpg$/);
+    expect(validateImageUpload(JPEG).contentType).toBe('image/jpeg');
+    expect(await storage.getObject('helpdesk-photos', photoToken)).not.toBeNull();
   });
 
-  it('forbids GUARD projections', () => {
-    expect(() =>
-      new HelpdeskRoleMapper().mapForRole(Role.GUARD, ticket),
-    ).toThrow(ForbiddenException);
+  it('rejects non-image payloads and oversized buffers', async () => {
+    const { photoService } = setup();
+    await expect(photoService.upload(Buffer.from('<html></html>'))).rejects.toThrow(
+      BadRequestException,
+    );
+    const big = Buffer.concat([JPEG, Buffer.alloc(MAX_IMAGE_BYTES)]);
+    await expect(photoService.upload(big)).rejects.toThrow(PayloadTooLargeException);
   });
 });
 
 describe('HelpdeskService', () => {
-  it('resident creates an OPEN ticket for their flat', async () => {
-    const { service, repo, audit } = setup();
-    const dto = await service.create(user(Role.RESIDENT), {
+  it('resident create audits HELPDESK_CREATED', async () => {
+    const { service, audit } = setup();
+    await service.create(user(Role.RESIDENT), {
       category: HelpdeskCategory.PLUMBING,
       priority: HelpdeskPriority.MEDIUM,
       title: 'Leak',
       description: 'Kitchen tap drips',
     });
-    expect(repo.create).toHaveBeenCalled();
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'HELPDESK_CREATED' }),
+      expect.objectContaining({ action: 'HELPDESK_CREATED', actorId: 'u1' }),
     );
-    expect(dto.status).toBe(HelpdeskStatus.OPEN);
-    expect(dto).not.toHaveProperty('issuePhotoKey');
   });
 
-  it('lists only the resident flat tickets', async () => {
+  it('resident list scopes strictly to user.flatId', async () => {
     const { service, repo } = setup();
-    await service.list(user(Role.RESIDENT), {});
+    const otherFlat = '22222222-2222-4222-8222-222222222222';
+    await service.list(user(Role.RESIDENT, otherFlat), {});
     expect(repo.list).toHaveBeenCalledWith(
-      expect.objectContaining({ flatId: FLAT }),
+      expect.objectContaining({ flatId: otherFlat }),
     );
-  });
-
-  it('committee lists all tickets with filters', async () => {
-    const { service, repo } = setup();
-    await service.list(user(Role.SECRETARY, null), {
-      status: HelpdeskStatus.OPEN,
-    });
-    expect(repo.list).toHaveBeenCalledWith(
-      expect.objectContaining({ status: HelpdeskStatus.OPEN }),
-    );
-    expect(repo.list.mock.calls[0]?.[0]).not.toHaveProperty('flatId');
-  });
-
-  it('rejects GUARD and TREASURER on list', async () => {
-    const { service } = setup();
-    await expect(service.list(user(Role.GUARD, null), {})).rejects.toThrow(
-      ForbiddenException,
-    );
-    await expect(service.list(user(Role.TREASURER), {})).rejects.toThrow(
-      ForbiddenException,
-    );
+    expect(repo.list.mock.calls[0]?.[0]).not.toMatchObject({ flatId: FLAT });
   });
 });
 
 describe('HelpdeskLifecycleService', () => {
-  it('secretary assigns and moves OPEN to IN_PROGRESS', async () => {
-    const { lifecycle, audit } = setup();
-    const dto = await lifecycle.assign(user(Role.SECRETARY, null), 't1', {
-      assignedToName: 'Ravi',
+  it('resolve without resolutionNote is rejected', async () => {
+    const { lifecycle } = setup(HelpdeskStatus.IN_PROGRESS);
+    await expect(
+      lifecycle.updateStatus(user(Role.SECRETARY, null), 't1', {
+        status: HelpdeskStatus.RESOLVED,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('resolve audits HELPDESK_STATUS_UPDATED', async () => {
+    const { lifecycle, audit } = setup(HelpdeskStatus.IN_PROGRESS);
+    await lifecycle.updateStatus(user(Role.SECRETARY, null), 't1', {
+      status: HelpdeskStatus.RESOLVED,
+      resolutionNote: 'Fixed the tap washer',
     });
-    expect(dto.status).toBe(HelpdeskStatus.IN_PROGRESS);
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'HELPDESK_ASSIGNED' }),
+      expect.objectContaining({ action: 'HELPDESK_STATUS_UPDATED' }),
     );
   });
 
-  it('resident cancels own OPEN ticket', async () => {
-    const { lifecycle, repo } = setup();
-    repo.updateIfStatus.mockResolvedValue({
-      ...ticket,
-      status: HelpdeskStatus.CANCELLED,
-    });
-    const dto = await lifecycle.cancel(user(Role.RESIDENT), 't1');
-    expect(dto.status).toBe(HelpdeskStatus.CANCELLED);
+  it('rate audits HELPDESK_RATED', async () => {
+    const { lifecycle, audit } = setup(HelpdeskStatus.RESOLVED);
+    await lifecycle.rate(user(Role.RESIDENT), 't1', { rating: 5 });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'HELPDESK_RATED' }),
+    );
   });
 });

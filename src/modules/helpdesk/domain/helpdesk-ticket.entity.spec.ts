@@ -15,6 +15,13 @@ function ticket(
   });
 }
 
+type EntityMethod =
+  | 'startProgress'
+  | 'escalate'
+  | 'cancel'
+  | 'resolve'
+  | 'reopen';
+
 describe('HelpdeskTicketEntity', () => {
   it.each([
     [HelpdeskStatus.OPEN, 'startProgress', HelpdeskStatus.IN_PROGRESS],
@@ -25,18 +32,28 @@ describe('HelpdeskTicketEntity', () => {
     [HelpdeskStatus.ESCALATED, 'startProgress', HelpdeskStatus.IN_PROGRESS],
     [HelpdeskStatus.ESCALATED, 'resolve', HelpdeskStatus.RESOLVED],
     [HelpdeskStatus.RESOLVED, 'reopen', HelpdeskStatus.OPEN],
-  ] as const)('%s via %s -> %s', (from, method, expected) => {
+  ] as const)('valid %s via %s -> %s', (from, method, expected) => {
     const entity = ticket(from);
-    expect(entity[method]()).toBe(expected);
+    expect(invoke(entity, method)).toBe(expected);
     expect(entity.status).toBe(expected);
   });
 
-  it('RESOLVED + rating 1..5 -> CLOSED', () => {
+  it('RESOLVED + rating 1..5 closes the ticket', () => {
     const entity = ticket(HelpdeskStatus.RESOLVED);
-    expect(entity.closeWithRating(5)).toBe(HelpdeskStatus.CLOSED);
+    expect(entity.closeWithRating(3)).toBe(HelpdeskStatus.CLOSED);
+    expect(entity.status).toBe(HelpdeskStatus.CLOSED);
   });
 
-  it('rejects a second rating', () => {
+  it.each([
+    [HelpdeskStatus.OPEN, 3],
+    [HelpdeskStatus.IN_PROGRESS, 5],
+    [HelpdeskStatus.CLOSED, 4],
+  ] as const)('rejects rating from %s', (status, rating) => {
+    const entity = ticket(status, status === HelpdeskStatus.CLOSED ? 2 : null);
+    expect(() => entity.closeWithRating(rating)).toThrow(DomainTransitionException);
+  });
+
+  it('rejects a second rating on an already-rated CLOSED ticket', () => {
     const entity = ticket(HelpdeskStatus.CLOSED, 4);
     expect(() => entity.closeWithRating(5)).toThrow(DomainTransitionException);
   });
@@ -47,7 +64,23 @@ describe('HelpdeskTicketEntity', () => {
     [HelpdeskStatus.OPEN, 'resolve'],
     [HelpdeskStatus.IN_PROGRESS, 'cancel'],
     [HelpdeskStatus.RESOLVED, 'escalate'],
-  ] as const)('illegal %s via %s', (from, method) => {
-    expect(() => ticket(from)[method]()).toThrow(DomainTransitionException);
+    [HelpdeskStatus.CLOSED, 'resolve'],
+  ] as const)('illegal transition from %s via %s', (from, method) => {
+    expect(() => invoke(ticket(from), method)).toThrow(DomainTransitionException);
   });
 });
+
+function invoke(entity: HelpdeskTicketEntity, method: EntityMethod): HelpdeskStatus {
+  switch (method) {
+    case 'startProgress':
+      return entity.startProgress();
+    case 'escalate':
+      return entity.escalate();
+    case 'cancel':
+      return entity.cancel();
+    case 'resolve':
+      return entity.resolve();
+    case 'reopen':
+      return entity.reopen();
+  }
+}

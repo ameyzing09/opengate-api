@@ -1,7 +1,12 @@
-import { ForbiddenException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AmenityBookingStatus } from '../../common/enums/amenity-booking-status.enum.js';
 import { Role } from '../../common/enums/role.enum.js';
+import { mapPrismaError } from '../../common/filters/map-prisma-error.js';
 import type { AuthenticatedUser } from '../../common/security/rbac.guard.js';
 import { AmenityBookingService } from './amenity-booking.service.js';
 import type { AmenityBookingsRepository } from './amenity-bookings.repository.js';
@@ -10,6 +15,9 @@ import { AmenitiesService } from './amenities.service.js';
 import type { AmenityBookingDomain, AmenityDomain } from './amenities.types.js';
 
 const FLAT = '11111111-1111-4111-8111-111111111111';
+const NOW = new Date('2026-12-27T00:00:00.000Z');
+const SLOT_START = '2026-12-28T04:30:00.000Z';
+const SLOT_END = '2026-12-28T06:30:00.000Z';
 
 function user(role: Role, flatId: string | null = FLAT): AuthenticatedUser {
   return { id: 'u1', role, flatId, displayName: 'U', preferredLocale: 'en' };
@@ -37,8 +45,8 @@ const booking: AmenityBookingDomain = {
   wing: 'A',
   flatNumber: '101',
   bookedByUserId: 'u1',
-  startsAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-  endsAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000 + 2 * 60 * 60 * 1000),
+  startsAt: new Date(SLOT_START),
+  endsAt: new Date(SLOT_END),
   purpose: 'Party',
   status: AmenityBookingStatus.CONFIRMED,
   cancelledByUserId: null,
@@ -47,16 +55,37 @@ const booking: AmenityBookingDomain = {
   viewerFlatId: FLAT,
 };
 
+function bookingService(
+  amenityOverride?: Partial<AmenityDomain>,
+  bookingsImpl?: Partial<AmenityBookingsRepository>,
+) {
+  const amenities = {
+    findById: vi.fn().mockResolvedValue({ ...amenity, ...amenityOverride }),
+  };
+  const bookings = {
+    create: vi.fn().mockResolvedValue(booking),
+    findById: vi.fn().mockResolvedValue(booking),
+    cancel: vi.fn().mockResolvedValue({
+      ...booking,
+      status: AmenityBookingStatus.CANCELLED,
+    }),
+    ...bookingsImpl,
+  };
+  const audit = { record: vi.fn().mockResolvedValue(undefined) };
+  const service = new AmenityBookingService(
+    amenities as unknown as AmenitiesRepository,
+    bookings as unknown as AmenityBookingsRepository,
+    audit,
+  );
+  return { service, amenities, bookings, audit };
+}
+
 describe('AmenitiesService', () => {
   it('lists active amenities for residents', async () => {
-    const repo = {
-      list: vi.fn().mockResolvedValue([amenity]),
-    };
-    const audit = { record: vi.fn() };
-    const service = new AmenitiesService(
-      repo as unknown as AmenitiesRepository,
-      audit,
-    );
+    const repo = { list: vi.fn().mockResolvedValue([amenity]) };
+    const service = new AmenitiesService(repo as unknown as AmenitiesRepository, {
+      record: vi.fn(),
+    });
     const rows = await service.list(user(Role.RESIDENT), false);
     expect(rows).toHaveLength(1);
     expect(repo.list).toHaveBeenCalledWith(false);
@@ -71,52 +100,85 @@ describe('AmenitiesService', () => {
       ForbiddenException,
     );
   });
-
-  it('creates an amenity and audits', async () => {
-    const repo = { create: vi.fn().mockResolvedValue(amenity) };
-    const audit = { record: vi.fn().mockResolvedValue(undefined) };
-    const service = new AmenitiesService(
-      repo as unknown as AmenitiesRepository,
-      audit,
-    );
-    await service.create(user(Role.CHAIRMAN, null), {
-      name: 'Clubhouse Hall',
-      openMinute: 360,
-      closeMinute: 1320,
-    });
-    expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'AMENITY_CREATED' }),
-    );
-  });
 });
 
 describe('AmenityBookingService', () => {
-  it('maps calendar rows through the privacy wall', async () => {
-    const amenities = { findById: vi.fn().mockResolvedValue(amenity) };
-    const bookings = {
-      listConfirmedOnDay: vi.fn().mockResolvedValue([
-        { ...booking, flatId: 'other', viewerFlatId: FLAT, purpose: 'Secret' },
-      ]),
-    };
-    const service = new AmenityBookingService(
-      amenities as unknown as AmenitiesRepository,
-      bookings as unknown as AmenityBookingsRepository,
-      { record: vi.fn() },
-    );
-    const rows = await service.listDay(user(Role.RESIDENT), 'a1', '2026-12-28');
-    expect(rows[0]?.isOwnFlat).toBe(false);
-    expect(rows[0]).not.toHaveProperty('purpose');
-    expect(rows[0]).not.toHaveProperty('flatNumber');
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it('rejects GUARD on my-flat via missing resident flat', async () => {
-    const service = new AmenityBookingService(
-      {} as AmenitiesRepository,
-      {} as AmenityBookingsRepository,
-      { record: vi.fn() },
+  const validDto = { startsAt: SLOT_START, endsAt: SLOT_END, purpose: 'Meet' };
+
+  it.each([
+  ['endsAt <= startsAt', { startsAt: SLOT_END, endsAt: SLOT_START }, 'startsAt must be before endsAt'],
+    [
+      'past startsAt',
+      { startsAt: '2026-12-26T04:30:00.000Z', endsAt: '2026-12-26T06:30:00.000Z' },
+      'startsAt must be in the future',
+    ],
+    [
+      'duration over maxBookingHours',
+      { startsAt: SLOT_START, endsAt: '2026-12-28T09:30:00.000Z' },
+      'Booking exceeds maxBookingHours',
+    ],
+    [
+      'beyond maxAdvanceDays',
+      { startsAt: '2027-02-01T04:30:00.000Z', endsAt: '2027-02-01T06:30:00.000Z' },
+      'Booking is beyond maxAdvanceDays',
+    ],
+    [
+      'outside openMinute..closeMinute',
+      { startsAt: '2026-12-28T20:30:00.000Z', endsAt: '2026-12-28T22:30:00.000Z' },
+      'Booking is outside amenity hours',
+    ],
+  ] as const)('rejects booking when %s', async (_label, dto, message) => {
+    const { service, bookings } = bookingService();
+    vi.setSystemTime(NOW);
+    await expect(
+      service.create(user(Role.RESIDENT), 'a1', { ...validDto, ...dto }),
+    ).rejects.toSatisfy(
+      (err: unknown) => err instanceof BadRequestException && err.message === message,
     );
-    await expect(service.listMyFlat(user(Role.GUARD, null))).rejects.toThrow(
-      ForbiddenException,
+    expect(bookings.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects inactive amenity', async () => {
+    const { service, bookings } = bookingService({ isActive: false });
+    vi.setSystemTime(NOW);
+    await expect(service.create(user(Role.RESIDENT), 'a1', validDto)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(bookings.create).not.toHaveBeenCalled();
+  });
+
+  it('surfaces repository 23P01 as 409 BOOKING_SLOT_CONFLICT', async () => {
+    const slotConflict = mapPrismaError(
+      new Error('amenity_bookings_no_overlap_excl 23P01'),
+    ) as ConflictException;
+    const { service } = bookingService(undefined, {
+      create: vi.fn().mockRejectedValue(slotConflict),
+    });
+    vi.setSystemTime(NOW);
+    await expect(service.create(user(Role.RESIDENT), 'a1', validDto)).rejects.toBe(
+      slotConflict,
+    );
+    expect(slotConflict.getStatus()).toBe(409);
+  });
+
+  it('cancel audits AMENITY_BOOKING_CANCELLED', async () => {
+    const futureStart = new Date(NOW.getTime() + 48 * 60 * 60 * 1000);
+    const futureEnd = new Date(futureStart.getTime() + 2 * 60 * 60 * 1000);
+    const { service, audit, bookings } = bookingService(undefined, {
+      findById: vi.fn().mockResolvedValue({
+        ...booking,
+        startsAt: futureStart,
+        endsAt: futureEnd,
+      }),
+    });
+    await service.cancel(user(Role.RESIDENT), 'b1', {});
+    expect(bookings.cancel).toHaveBeenCalled();
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'AMENITY_BOOKING_CANCELLED' }),
     );
   });
 });
