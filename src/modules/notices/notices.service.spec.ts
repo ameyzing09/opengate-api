@@ -1,13 +1,71 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  ForbiddenException,
+  INestApplication,
+  NotFoundException,
+  ValidationPipe,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import {
+  FastifyAdapter,
+  NestFastifyApplication,
+} from '@nestjs/platform-fastify';
+import type { FastifyInstance } from 'fastify';
+import request from 'supertest';
+import { App } from 'supertest/types.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NoticeCategory } from '../../common/enums/notice-category.enum.js';
 import { Role } from '../../common/enums/role.enum.js';
 import type { IAuditLogger } from '../../common/interfaces/audit-logger.interface.js';
 import type { AuthenticatedUser } from '../../common/security/rbac.guard.js';
 import type { CreateNoticeDto } from './dto/create-notice.dto.js';
-import type { NoticesRepository } from './notices.repository.js';
 import { NoticesService } from './notices.service.js';
 import type { NoticeRecord } from './notices.types.js';
+import { JwtAuthGuard } from '../../common/security/jwt-auth.guard.js';
+import { RbacGuard } from '../../common/security/rbac.guard.js';
+import { noopAuditProvider } from '../../test/noop-audit.provider.js';
+import {
+  createStubJwtGuard,
+  testUserHeader,
+} from '../../test/stub-jwt.guard.js';
+import { NoticesController } from './notices.controller.js';
+import { NoticesRepository } from './notices.repository.js';
+import {
+  createNoticesMemory,
+  emergencyDto,
+} from './notices.integration-memory.js';
+
+const FLAT = 'flat-resident';
+const NOTICE_PERSONAS = {
+  secretary: {
+    id: 'sec-1',
+    role: Role.SECRETARY,
+    flatId: 'flat-sec',
+    displayName: 'S',
+    preferredLocale: 'en',
+  },
+  chairman: {
+    id: 'chair-1',
+    role: Role.CHAIRMAN,
+    flatId: null,
+    displayName: 'C',
+    preferredLocale: 'en',
+  },
+  resident: {
+    id: 'res-1',
+    role: Role.RESIDENT,
+    flatId: FLAT,
+    displayName: 'R',
+    preferredLocale: 'en',
+  },
+  treasurer: {
+    id: 'treas-1',
+    role: Role.TREASURER,
+    flatId: 'flat-t',
+    displayName: 'T',
+    preferredLocale: 'en',
+  },
+} as const;
 
 function user(role: Role, flatId: string | null = 'flat-1'): AuthenticatedUser {
   return { id: 'u1', role, flatId, displayName: 'U', preferredLocale: 'en' };
@@ -137,5 +195,84 @@ describe('NoticesService.markRead', () => {
       service.markRead(user(Role.RESIDENT), 'missing'),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(base.upsertReceipt).not.toHaveBeenCalled();
+  });
+});
+
+describe('Notices API (integration)', () => {
+  let app: INestApplication<App>;
+
+  beforeEach(async () => {
+    const memory = createNoticesMemory(5);
+    const moduleRef = await Test.createTestingModule({
+      controllers: [NoticesController],
+      providers: [
+        NoticesService,
+        RbacGuard,
+        Reflector,
+        noopAuditProvider,
+        { provide: NoticesRepository, useValue: memory },
+      ],
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useClass(createStubJwtGuard(NOTICE_PERSONAS))
+      .compile();
+    app = moduleRef.createNestApplication<NestFastifyApplication>(
+      new FastifyAdapter(),
+    );
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await app.init();
+    await (app.getHttpAdapter().getInstance() as FastifyInstance).ready();
+  });
+
+  afterEach(async () => {
+    await app?.close();
+  });
+
+  it('GENERAL publish, idempotent read, committee readCount; EMERGENCY RBAC', async () => {
+    const server = app.getHttpServer();
+    const created = await request(server)
+      .post('/api/v1/notices')
+      .set(testUserHeader('secretary'))
+      .send(dto(NoticeCategory.GENERAL));
+    expect(created.status).toBe(201);
+    const noticeId = (created.body as { id: string }).id;
+
+    for (let i = 0; i < 2; i += 1) {
+      const read = await request(server)
+        .post(`/api/v1/notices/${noticeId}/read`)
+        .set(testUserHeader('resident'));
+      expect(read.status).toBe(200);
+    }
+
+    const committee = await request(server)
+      .get('/api/v1/notices?page=1&limit=20')
+      .set(testUserHeader('treasurer'));
+    const item = (
+      committee.body as { items: { id: string; readCount: number }[] }
+    ).items.find((n) => n.id === noticeId);
+    expect(item?.readCount).toBe(1);
+
+    expect(
+      (
+        await request(server)
+          .post('/api/v1/notices')
+          .set(testUserHeader('secretary'))
+          .send(emergencyDto())
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(server)
+          .post('/api/v1/notices')
+          .set(testUserHeader('chairman'))
+          .send(emergencyDto())
+      ).status,
+    ).toBe(201);
   });
 });

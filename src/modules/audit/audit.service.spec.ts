@@ -1,16 +1,39 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  INestApplication,
+  ValidationPipe,
+} from '@nestjs/common';
 import { RequestMethod } from '@nestjs/common/enums/request-method.enum.js';
 import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants.js';
 import { Reflector } from '@nestjs/core';
-import { describe, expect, it, vi } from 'vitest';
+import { Test } from '@nestjs/testing';
+import {
+  FastifyAdapter,
+  NestFastifyApplication,
+} from '@nestjs/platform-fastify';
+import type { FastifyInstance } from 'fastify';
+import request from 'supertest';
+import { App } from 'supertest/types.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Role } from '../../common/enums/role.enum.js';
 import { ROLES_KEY } from '../../common/security/roles.decorator.js';
 import type { AuthenticatedUser } from '../../common/security/rbac.guard.js';
+import { JwtAuthGuard } from '../../common/security/jwt-auth.guard.js';
+import { RbacGuard } from '../../common/security/rbac.guard.js';
+import {
+  createStubJwtGuard,
+  testUserHeader,
+} from '../../test/stub-jwt.guard.js';
 import { AuditLogsController } from './audit-logs.controller.js';
-import type { AuditLogsRepository } from './audit-logs.repository.js';
+import { AuditLogsRepository } from './audit-logs.repository.js';
 import { AuditLogsService } from './audit-logs.service.js';
 import { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto.js';
 import { redactMetadata } from './mappers/redact-metadata.util.js';
+import {
+  createAuditMemory,
+  sampleAuditRows,
+} from './audit.integration-memory.js';
 
 function user(role: Role): AuthenticatedUser {
   return {
@@ -114,6 +137,98 @@ describe('AuditLogsService', () => {
         }),
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('Audit API (integration)', () => {
+  let app: INestApplication<App>;
+  const personas = {
+    chairman: {
+      id: 'u-chair',
+      role: Role.CHAIRMAN,
+      flatId: null,
+      displayName: 'C',
+      preferredLocale: 'en',
+    },
+    secretary: {
+      id: 'u-sec',
+      role: Role.SECRETARY,
+      flatId: null,
+      displayName: 'S',
+      preferredLocale: 'en',
+    },
+  } as const;
+
+  beforeEach(async () => {
+    const memory = createAuditMemory();
+    memory.seed(sampleAuditRows());
+    const moduleRef = await Test.createTestingModule({
+      controllers: [AuditLogsController],
+      providers: [
+        AuditLogsService,
+        RbacGuard,
+        Reflector,
+        { provide: AuditLogsRepository, useValue: memory.repository },
+      ],
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useClass(createStubJwtGuard(personas))
+      .compile();
+    app = moduleRef.createNestApplication<NestFastifyApplication>(
+      new FastifyAdapter(),
+    );
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await app.init();
+    await (app.getHttpAdapter().getInstance() as FastifyInstance).ready();
+  });
+
+  afterEach(async () => {
+    await app?.close();
+  });
+
+  it('Chairman lists filtered, paginated logs (newest first); endpoint is read-only', async () => {
+    const server = app.getHttpServer();
+    const res = await request(server)
+      .get(
+        '/api/v1/audit-logs?action=NOTICE_CREATED&actorRole=SECRETARY&page=1&limit=10',
+      )
+      .set(testUserHeader('chairman'));
+    expect(res.status).toBe(200);
+    const body = res.body as {
+      items: { id: string; action: string; actorRole: Role }[];
+      total: number;
+      page: number;
+      limit: number;
+    };
+    expect(body.page).toBe(1);
+    expect(body.limit).toBe(10);
+    expect(body.total).toBe(1);
+    expect(body.items.map((i) => i.id)).toEqual(['a-new']);
+    expect(body.items[0]?.actorRole).toBe(Role.SECRETARY);
+
+    const page2 = await request(server)
+      .get('/api/v1/audit-logs?page=2&limit=1')
+      .set(testUserHeader('chairman'));
+    const ordered = (page2.body as { items: { id: string }[] }).items;
+    expect(ordered[0]?.id).toBe('a-mid');
+
+    expect(
+      (await request(server).post('/api/v1/audit-logs').set(testUserHeader('chairman')))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await request(server)
+          .get('/api/v1/audit-logs')
+          .set(testUserHeader('secretary'))
+      ).status,
+    ).toBe(403);
   });
 });
 
