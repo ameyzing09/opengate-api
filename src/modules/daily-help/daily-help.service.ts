@@ -76,6 +76,9 @@ export class DailyHelpService {
     staffId: string,
     flatId: string,
   ): Promise<void> {
+    if (user.role === Role.RESIDENT) {
+      throw new ForbiddenException('Only committee may link daily help to flats');
+    }
     await this.assertMayManageFlat(user, staffId, flatId);
     await this.staffRepository.linkFlat(staffId, flatId);
     await this.auditLink('DAILY_HELP_FLAT_LINKED', user, staffId, flatId);
@@ -96,8 +99,15 @@ export class DailyHelpService {
     staffId: string,
     flatId: string,
   ): Promise<void> {
-    if (user.role === Role.RESIDENT && user.flatId !== flatId) {
-      throw new ForbiddenException('Residents may only manage their own flat');
+    if (user.role === Role.RESIDENT) {
+      if (user.flatId !== flatId) {
+        throw new ForbiddenException('Residents may only manage their own flat');
+      }
+      const staff = await this.staffRepository.findById(staffId);
+      if (!staff?.flats.some((link) => link.flatId === user.flatId)) {
+        throw new NotFoundException('Daily help not found');
+      }
+      return;
     }
     if (!(await this.staffRepository.findById(staffId))) {
       throw new NotFoundException('Daily help not found');

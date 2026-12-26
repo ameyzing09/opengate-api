@@ -145,7 +145,7 @@ export class GateController {
   @Roles(Role.RESIDENT)
   decide(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() body: GateEntryDecisionDto,
   ): Promise<GateEntryDto> {
     return this.gateService.decide(user, id, body);

@@ -67,7 +67,7 @@ export class DailyHelpController {
   }
 
   @Post(':id/flats')
-  @Roles(Role.CHAIRMAN, Role.SECRETARY, Role.RESIDENT)
+  @Roles(Role.CHAIRMAN, Role.SECRETARY)
   @HttpCode(204)
   async linkFlat(
     @CurrentUser() user: AuthenticatedUser,
