@@ -1,5 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { isExclusionViolation } from './is-exclusion-violation.js';
 
 /** Postgres reports the FK name as meta.constraint; other engines use meta.field_name. */
 function fkTarget(meta: Record<string, unknown> | undefined): string {
@@ -7,8 +12,18 @@ function fkTarget(meta: Record<string, unknown> | undefined): string {
   return typeof raw === 'string' ? raw : '';
 }
 
-/** Prisma FK violation (P2003) -> consistent 400 with a stable code. */
-export function mapPrismaError(exception: unknown): BadRequestException | null {
+function bookingConflict(): ConflictException {
+  return new ConflictException({
+    code: 'BOOKING_SLOT_CONFLICT',
+    message: 'Selected time slot overlaps with an existing booking',
+  });
+}
+
+/** Prisma FK violation (P2003) -> 400; exclusion_violation (23P01) -> 409. */
+export function mapPrismaError(exception: unknown): HttpException | null {
+  if (isExclusionViolation(exception)) {
+    return bookingConflict();
+  }
   if (
     exception instanceof Prisma.PrismaClientKnownRequestError &&
     exception.code === 'P2003'

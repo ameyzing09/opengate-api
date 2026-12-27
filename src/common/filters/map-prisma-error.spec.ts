@@ -26,4 +26,17 @@ describe('mapPrismaError', () => {
   it('ignores unrelated errors', () => {
     expect(mapPrismaError(new Error('boom'))).toBeNull();
   });
+
+  it('maps PostgreSQL exclusion_violation 23P01 to 409 BOOKING_SLOT_CONFLICT', () => {
+    const mapped = mapPrismaError(
+      new Error(
+        'conflicting key value violates exclusion constraint "amenity_bookings_no_overlap_excl" 23P01',
+      ),
+    );
+    expect(mapped?.getStatus()).toBe(409);
+    expect(mapped?.getResponse()).toMatchObject({
+      code: 'BOOKING_SLOT_CONFLICT',
+      message: 'Selected time slot overlaps with an existing booking',
+    });
+  });
 });

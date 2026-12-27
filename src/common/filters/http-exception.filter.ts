@@ -1,11 +1,13 @@
 import {
   ArgumentsHost,
   Catch,
+  ConflictException,
   ExceptionFilter,
   HttpException,
   Logger,
 } from '@nestjs/common';
 import { FastifyReply } from 'fastify';
+import { DomainTransitionException } from '../domain/domain-transition.exception.js';
 import {
   buildFromHttpException,
   buildInternalServerError,
@@ -28,6 +30,15 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
   private toErrorPayload(exception: unknown): HttpErrorResponse {
     if (exception instanceof HttpException) {
       return buildFromHttpException(exception);
+    }
+
+    if (exception instanceof DomainTransitionException) {
+      return buildFromHttpException(
+        new ConflictException({
+          code: 'ILLEGAL_TRANSITION',
+          message: exception.message,
+        }),
+      );
     }
 
     const mapped = mapPrismaError(exception);

@@ -82,13 +82,15 @@ services:
         mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
         mc mb --ignore-existing local/gate-photos
         mc mb --ignore-existing local/kyc-vault
+        mc mb --ignore-existing local/helpdesk-photos
         mc anonymous set none local/gate-photos
         mc anonymous set none local/kyc-vault
+        mc anonymous set none local/helpdesk-photos
     healthcheck:
       test:
         [
           'CMD-SHELL',
-          'mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" && mc ls local/gate-photos && mc ls local/kyc-vault',
+          'mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" && mc ls local/gate-photos && mc ls local/kyc-vault && mc ls local/helpdesk-photos',
         ]
       interval: 30s
       timeout: 10s
