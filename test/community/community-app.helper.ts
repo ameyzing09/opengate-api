@@ -19,8 +19,10 @@ import { AmenitiesModule } from '../../src/modules/amenities/amenities.module.js
 import { AuditLogsModule } from '../../src/modules/audit/audit-logs.module.js';
 import { AuthModule } from '../../src/modules/auth/auth.module.js';
 import { DailyHelpModule } from '../../src/modules/daily-help/daily-help.module.js';
+import { DirectoryModule } from '../../src/modules/directory/directory.module.js';
 import { GateModule } from '../../src/modules/gate/gate.module.js';
 import { HelpdeskModule } from '../../src/modules/helpdesk/helpdesk.module.js';
+import { KycModule } from '../../src/modules/kyc/kyc.module.js';
 import { NoticesModule } from '../../src/modules/notices/notices.module.js';
 import { PollsModule } from '../../src/modules/polls/polls.module.js';
 import { VehiclesModule } from '../../src/modules/vehicles/vehicles.module.js';
@@ -83,6 +85,8 @@ export async function bootCommunityApp(): Promise<CommunityHarness> {
       VehiclesModule,
       HelpdeskModule,
       AmenitiesModule,
+      DirectoryModule,
+      KycModule,
     ],
   }).compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(

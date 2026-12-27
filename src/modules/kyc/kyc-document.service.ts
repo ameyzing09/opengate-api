@@ -66,9 +66,22 @@ export class KycDocumentService {
     user: AuthenticatedUser,
     query: ListDocumentsQueryDto,
   ): Promise<KycDocumentDto[]> {
+    const flatId = scopedListFlatId(user, query.flatId);
     const rows = await this.documents.list({
-      flatId: scopedListFlatId(user, query.flatId),
+      flatId,
       status: query.status,
+    });
+    await this.audit.record({
+      actorId: user.id,
+      action: 'KYC_DOCUMENT_VIEWED',
+      resource: 'kyc/documents',
+      metadata: {
+        actorUserId: user.id,
+        actorRole: user.role,
+        flatId: flatId ?? null,
+        accessMode: 'METADATA',
+        count: rows.length,
+      },
     });
     for (const row of rows) {
       await auditKycView(this.audit, user, row, 'METADATA');

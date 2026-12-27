@@ -52,6 +52,9 @@ export function scopedListFlatId(
     if (!user.flatId) {
       throw new ForbiddenException('Resident has no assigned flat');
     }
+    if (queryFlatId && queryFlatId !== user.flatId) {
+      throw new NotFoundException('Flat not found');
+    }
     return user.flatId;
   }
   return queryFlatId;
