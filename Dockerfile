@@ -15,8 +15,9 @@ COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
-COPY nest-cli.json tsconfig.json tsconfig.build.json ./
+COPY nest-cli.json tsconfig.json tsconfig.build.json tsconfig.seed.json ./
 COPY src ./src
+COPY prisma ./prisma
 RUN pnpm exec prisma generate && pnpm run build
 
 FROM base AS production

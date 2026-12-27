@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./prisma",
+    "outDir": "./dist/prisma",
+    "declaration": false,
+    "sourceMap": false,
+    "incremental": false,
+    "noEmit": false
+  },
+  "include": [
+    "prisma/seed.ts",
+    "prisma/seed-daily-help.ts",
+    "prisma/seed-helpdesk-amenities.ts",
+    "prisma/seed-directory-kyc.ts"
+  ],
+  "exclude": ["prisma/**/*.spec.ts", "node_modules", "dist"]
+}

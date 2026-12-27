@@ -1,0 +1,18 @@
+export enum KycVerificationStatus {
+  PENDING = 'PENDING',
+  VERIFIED = 'VERIFIED',
+  REJECTED = 'REJECTED',
+}
+
+export enum KycDocType {
+  RENT_AGREEMENT = 'RENT_AGREEMENT',
+  POLICE_VERIFICATION = 'POLICE_VERIFICATION',
+  OWNER_ID_PROOF = 'OWNER_ID_PROOF',
+  TENANT_ID_PROOF = 'TENANT_ID_PROOF',
+  OTHER = 'OTHER',
+}
+
+export enum LeaseAlertSeverity {
+  EXPIRED = 'EXPIRED',
+  EXPIRING_SOON = 'EXPIRING_SOON',
+}

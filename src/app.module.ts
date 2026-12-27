@@ -8,9 +8,11 @@ import { AuditLogsModule } from './modules/audit/audit-logs.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AmenitiesModule } from './modules/amenities/amenities.module.js';
 import { DailyHelpModule } from './modules/daily-help/daily-help.module.js';
+import { DirectoryModule } from './modules/directory/directory.module.js';
 import { GateModule } from './modules/gate/gate.module.js';
 import { HelpdeskModule } from './modules/helpdesk/helpdesk.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { KycModule } from './modules/kyc/kyc.module.js';
 import { NoticesModule } from './modules/notices/notices.module.js';
 import { PollsModule } from './modules/polls/polls.module.js';
 import { VehiclesModule } from './modules/vehicles/vehicles.module.js';
@@ -38,6 +40,8 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module.js';
     VehiclesModule,
     HelpdeskModule,
     AmenitiesModule,
+    DirectoryModule,
+    KycModule,
   ],
 })
 export class AppModule {}

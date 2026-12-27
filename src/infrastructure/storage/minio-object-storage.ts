@@ -4,6 +4,7 @@ import type {
   StoredObject,
   StoredObjectRef,
 } from '../../common/interfaces/object-storage.interface.js';
+import { isAllowedStorageBucket } from './storage-buckets.js';
 
 export type MinioConfig = {
   endPoint: string;
@@ -44,6 +45,7 @@ export class MinioObjectStorage implements IObjectStorage {
     body: Buffer,
     contentType: string,
   ): Promise<StoredObjectRef> {
+    this.assertBucket(bucket);
     await this.client.putObject(bucket, key, body, body.length, {
       'Content-Type': contentType,
     });
@@ -51,6 +53,7 @@ export class MinioObjectStorage implements IObjectStorage {
   }
 
   async getObject(bucket: string, key: string): Promise<StoredObject | null> {
+    this.assertBucket(bucket);
     try {
       const stat = await this.client.statObject(bucket, key);
       const stream = await this.client.getObject(bucket, key);
@@ -69,6 +72,12 @@ export class MinioObjectStorage implements IObjectStorage {
         return null;
       }
       throw error;
+    }
+  }
+
+  private assertBucket(bucket: string): void {
+    if (!isAllowedStorageBucket(bucket)) {
+      throw new Error(`Bucket ${bucket} is not in the storage allowlist`);
     }
   }
 }

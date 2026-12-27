@@ -12,7 +12,7 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { GlobalHttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { ApiVersionInterceptor } from './common/interceptors/api-version.interceptor.js';
-import { MAX_IMAGE_BYTES } from './infrastructure/storage/image-upload.validator.js';
+import { MAX_KYC_BYTES } from './infrastructure/storage/kyc-upload.validator.js';
 import { getAppVersion } from './common/version/get-app-version.js';
 
 async function bootstrap(): Promise<void> {
@@ -24,7 +24,7 @@ async function bootstrap(): Promise<void> {
 
   await app.register(cookie);
   await app.register(multipart, {
-    limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+    limits: { fileSize: MAX_KYC_BYTES, files: 1, fields: 10 },
   });
   app.useLogger(app.get(Logger));
   app.useGlobalFilters(new GlobalHttpExceptionFilter());

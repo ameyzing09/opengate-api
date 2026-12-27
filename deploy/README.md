@@ -120,7 +120,7 @@ Expect `postgres: "up"` and `aiWorker: "disabled"` with `AI_WORKER_ENABLED=false
 Migrations do **not** run seed data. To load test users/flats from `prisma/seed.ts` (password documented in that file):
 
 ```bash
-docker compose exec opengate-api pnpm exec prisma db seed
+docker compose exec opengate-api node dist/prisma/seed.js
 ```
 
 Only use seed on fresh/dev systems — not production societies with real members.

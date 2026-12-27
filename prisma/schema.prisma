@@ -76,6 +76,10 @@ model User {
   helpdeskTicketsAssigned HelpdeskTicket[]  @relation("HelpdeskAssignedBy")
   amenityBookings         AmenityBooking[]  @relation("AmenityBookedBy")
   amenityBookingsCancelled AmenityBooking[] @relation("AmenityCancelledBy")
+  tenantLeasesCreated     TenantLease[]     @relation("TenantLeaseCreatedBy")
+  tenantLeasesVerified    TenantLease[]     @relation("TenantLeaseVerifiedBy")
+  kycDocumentsUploaded    KycDocument[]     @relation("KycUploadedBy")
+  kycDocumentsReviewed    KycDocument[]     @relation("KycReviewedBy")
 
   @@map("users")
 }
@@ -115,6 +119,11 @@ model Flat {
   vehicles           Vehicle[]
   helpdeskTickets    HelpdeskTicket[]
   amenityBookings    AmenityBooking[]
+  members            FlatMember[]
+  pets               FlatPet[]
+  emergencyContacts  FlatEmergencyContact[]
+  tenantLeases       TenantLease[]
+  kycDocuments       KycDocument[]
   createdAt          DateTime            @default(now()) @map("created_at")
   updatedAt          DateTime            @updatedAt @map("updated_at")
 
@@ -430,4 +439,133 @@ model AmenityBooking {
   @@index([flatId, startsAt])
   @@index([status])
   @@map("amenity_bookings")
+}
+
+enum FlatMemberRelation {
+  OWNER
+  CO_OWNER
+  SPOUSE
+  CHILD
+  PARENT
+  TENANT
+  OTHER
+}
+
+enum PetSpecies {
+  DOG
+  CAT
+  BIRD
+  OTHER
+}
+
+enum KycVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum KycDocType {
+  RENT_AGREEMENT
+  POLICE_VERIFICATION
+  OWNER_ID_PROOF
+  TENANT_ID_PROOF
+  OTHER
+}
+
+model FlatMember {
+  id                 String             @id @default(uuid()) @db.Uuid
+  flatId             String             @map("flat_id") @db.Uuid
+  flat               Flat               @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  fullName           String             @map("full_name") @db.VarChar(100)
+  relation           FlatMemberRelation
+  phone              String?            @db.VarChar(20)
+  isPrimaryContact   Boolean            @default(false) @map("is_primary_contact")
+  isEmergencyContact Boolean            @default(false) @map("is_emergency_contact")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  @@index([flatId])
+  @@map("flat_members")
+}
+
+model FlatPet {
+  id                    String     @id @default(uuid()) @db.Uuid
+  flatId                String     @map("flat_id") @db.Uuid
+  flat                  Flat       @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  name                  String     @db.VarChar(60)
+  species               PetSpecies
+  breed                 String?    @db.VarChar(60)
+  vaccinationValidUntil DateTime?  @map("vaccination_valid_until")
+  createdAt             DateTime   @default(now()) @map("created_at")
+  updatedAt             DateTime   @updatedAt @map("updated_at")
+
+  @@index([flatId])
+  @@map("flat_pets")
+}
+
+model FlatEmergencyContact {
+  id          String   @id @default(uuid()) @db.Uuid
+  flatId      String   @map("flat_id") @db.Uuid
+  flat        Flat     @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  contactName String   @map("contact_name") @db.VarChar(100)
+  relation    String   @db.VarChar(50)
+  phone       String   @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([flatId])
+  @@map("flat_emergency_contacts")
+}
+
+model TenantLease {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  flatId             String                 @map("flat_id") @db.Uuid
+  flat               Flat                   @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  tenantFullName     String                 @map("tenant_full_name") @db.VarChar(120)
+  tenantPhone        String                 @map("tenant_phone") @db.VarChar(20)
+  tenantEmail        String?                @map("tenant_email") @db.VarChar(120)
+  leaseStartDate     DateTime               @map("lease_start_date") @db.Date
+  leaseEndDate       DateTime               @map("lease_end_date") @db.Date
+  verificationStatus KycVerificationStatus  @default(PENDING) @map("verification_status")
+  rejectionReason    String?                @map("rejection_reason") @db.VarChar(300)
+  verifiedByUserId   String?                @map("verified_by_user_id") @db.Uuid
+  verifiedByUser     User?                  @relation("TenantLeaseVerifiedBy", fields: [verifiedByUserId], references: [id])
+  verifiedAt         DateTime?              @map("verified_at")
+  isActive           Boolean                @default(true) @map("is_active")
+  createdByUserId    String                 @map("created_by_user_id") @db.Uuid
+  createdByUser      User                   @relation("TenantLeaseCreatedBy", fields: [createdByUserId], references: [id])
+  createdAt          DateTime               @default(now()) @map("created_at")
+  updatedAt          DateTime               @updatedAt @map("updated_at")
+  kycDocuments       KycDocument[]
+
+  @@index([flatId, isActive])
+  @@index([leaseEndDate])
+  @@index([verificationStatus])
+  @@map("tenant_leases")
+}
+
+model KycDocument {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  flatId             String                 @map("flat_id") @db.Uuid
+  flat               Flat                   @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  tenantLeaseId      String?                @map("tenant_lease_id") @db.Uuid
+  tenantLease        TenantLease?           @relation(fields: [tenantLeaseId], references: [id], onDelete: SetNull)
+  docType            KycDocType             @map("doc_type")
+  fileName           String                 @map("file_name") @db.VarChar(140)
+  mimeType           String                 @map("mime_type") @db.VarChar(60)
+  sizeBytes          Int                    @map("size_bytes")
+  storageKey         String                 @map("storage_key")
+  verificationStatus KycVerificationStatus  @default(PENDING) @map("verification_status")
+  reviewNote         String?                @map("review_note") @db.VarChar(300)
+  uploadedByUserId   String                 @map("uploaded_by_user_id") @db.Uuid
+  uploadedByUser     User                   @relation("KycUploadedBy", fields: [uploadedByUserId], references: [id])
+  reviewedByUserId   String?                @map("reviewed_by_user_id") @db.Uuid
+  reviewedByUser     User?                  @relation("KycReviewedBy", fields: [reviewedByUserId], references: [id])
+  reviewedAt         DateTime?              @map("reviewed_at")
+  createdAt          DateTime               @default(now()) @map("created_at")
+
+  @@index([flatId])
+  @@index([tenantLeaseId])
+  @@index([verificationStatus])
+  @@map("kyc_documents")
 }

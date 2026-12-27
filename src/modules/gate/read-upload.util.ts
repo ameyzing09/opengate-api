@@ -1,6 +1,7 @@
 import '@fastify/multipart';
 import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
+import { MAX_IMAGE_BYTES } from '../../infrastructure/storage/image-upload.validator.js';
 
 /** Reads the first multipart file part into memory (size capped by the plugin). */
 export async function readUploadedFile(req: FastifyRequest): Promise<Buffer> {
@@ -10,7 +11,7 @@ export async function readUploadedFile(req: FastifyRequest): Promise<Buffer> {
       message: 'Request must be multipart/form-data',
     });
   }
-  const part = await req.file();
+  const part = await req.file({ limits: { fileSize: MAX_IMAGE_BYTES } });
   if (!part) {
     throw new BadRequestException({
       code: 'FILE_REQUIRED',

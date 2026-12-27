@@ -7,9 +7,11 @@ describe('object storage', () => {
   it('round-trips bytes in memory and returns null for missing keys', async () => {
     const storage = createObjectStorage({ STORAGE_DRIVER: 'memory' });
     expect(storage).toBeInstanceOf(InMemoryObjectStorage);
-    await storage.putObject('b', 'k', Buffer.from('x'), 'image/png');
-    expect((await storage.getObject('b', 'k'))?.contentType).toBe('image/png');
-    expect(await storage.getObject('b', 'missing')).toBeNull();
+    await storage.putObject('kyc-vault', 'k', Buffer.from('x'), 'application/pdf');
+    expect((await storage.getObject('kyc-vault', 'k'))?.contentType).toBe(
+      'application/pdf',
+    );
+    expect(await storage.getObject('kyc-vault', 'missing')).toBeNull();
   });
 
   it('requires MinIO credentials from env and exposes no URL API', () => {

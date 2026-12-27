@@ -4,6 +4,17 @@ Release version is **`package.json` → `version`** (semver). It appears on ever
 
 Bump rules for agents and deploys: [`.cursor/rules/00-backend-core.mdc`](.cursor/rules/00-backend-core.mdc) and [`deploy/README.md`](deploy/README.md#api-release-version-packagejson).
 
+## [0.5.0] — 2026-12-27
+
+Phase 1 Feature 5A (Module B completion): flat directory, tenant KYC vault, lease-expiry alerts, compiled Docker seed.
+
+### Added
+
+- Directory APIs for members, pets, and emergency contacts with fail-closed role mapping.
+- Tenant leases, private `kyc-vault` uploads (magic-byte PDF/JPEG/PNG/WebP, 5MB), authenticated file streaming, and Secretary/Chairman expiry alerts.
+- Migration `20261227120000_phase1_directory_kyc` with `lease_end_date > lease_start_date`.
+- Docker builder compiles `prisma/seed.ts` to `dist/prisma/seed.js` so production seed needs no `tsx`.
+
 ## [0.4.0] — 2026-12-27
 
 Phase 1 Feature 4 (Module B): helpdesk / complaint tracker and amenity booking.
