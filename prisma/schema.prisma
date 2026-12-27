@@ -80,6 +80,14 @@ model User {
   tenantLeasesVerified    TenantLease[]     @relation("TenantLeaseVerifiedBy")
   kycDocumentsUploaded    KycDocument[]     @relation("KycUploadedBy")
   kycDocumentsReviewed    KycDocument[]     @relation("KycReviewedBy")
+  governanceDocsUploaded  GovernanceDocument[] @relation("GovernanceDocUploadedBy")
+  handoversFrom           CommitteeHandover[]  @relation("HandoverFrom")
+  handoversTo             CommitteeHandover[]  @relation("HandoverTo")
+  handoversInitiated      CommitteeHandover[]  @relation("HandoverInitiated")
+  vendorServiceLogs       VendorServiceLog[]
+  maintenanceBillsCreated MaintenanceBill[]
+  societyExpensesLogged   SocietyExpense[]
+  nocsIssued              NocCertificate[]
 
   @@map("users")
 }
@@ -124,6 +132,8 @@ model Flat {
   emergencyContacts  FlatEmergencyContact[]
   tenantLeases       TenantLease[]
   kycDocuments       KycDocument[]
+  maintenanceBills   MaintenanceBill[]
+  nocCertificates    NocCertificate[]
   createdAt          DateTime            @default(now()) @map("created_at")
   updatedAt          DateTime            @updatedAt @map("updated_at")
 
@@ -568,4 +578,217 @@ model KycDocument {
   @@index([tenantLeaseId])
   @@index([verificationStatus])
   @@map("kyc_documents")
+}
+
+enum GovernanceDocCategory {
+  REGISTRATION_CERT
+  BYLAWS
+  BLUEPRINT
+  AGM_MINUTES
+  SGM_MINUTES
+  AMC_CONTRACT
+  BANK_STATEMENT
+  OTHER
+}
+
+enum GovernanceDocVisibility {
+  PUBLIC
+  COMMITTEE_ONLY
+}
+
+enum CommitteeOfficeRole {
+  CHAIRMAN
+  SECRETARY
+  TREASURER
+}
+
+enum VendorServiceCategory {
+  LIFT
+  GENERATOR
+  CCTV
+  WATER_TANK
+  SECURITY
+  HOUSEKEEPING
+  PLUMBING
+  ELECTRICAL
+  OTHER
+}
+
+enum MaintenanceBillStatus {
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+}
+
+enum SocietyExpenseCategory {
+  MAINTENANCE
+  UTILITIES
+  STAFF_SALARY
+  VENDOR_AMC
+  REPAIRS
+  ADMIN
+  OTHER
+}
+
+enum ExpensePaymentMode {
+  BANK_TRANSFER
+  UPI
+  CHEQUE
+  CASH
+}
+
+model GovernanceDocument {
+  id               String                   @id @default(uuid()) @db.Uuid
+  title            String                   @db.VarChar(140)
+  category         GovernanceDocCategory
+  visibility       GovernanceDocVisibility
+  fileName         String                   @map("file_name") @db.VarChar(140)
+  mimeType         String                   @map("mime_type") @db.VarChar(60)
+  sizeBytes        Int                      @map("size_bytes")
+  storageKey       String                   @map("storage_key")
+  notes            String?                  @db.VarChar(500)
+  documentDate     DateTime?                @map("document_date") @db.Date
+  uploadedByUserId String                   @map("uploaded_by_user_id") @db.Uuid
+  uploadedByUser   User                     @relation("GovernanceDocUploadedBy", fields: [uploadedByUserId], references: [id])
+  isArchived       Boolean                  @default(false) @map("is_archived")
+  createdAt        DateTime                 @default(now()) @map("created_at")
+
+  @@index([category])
+  @@index([visibility, isArchived])
+  @@index([uploadedByUserId])
+  @@map("governance_documents")
+}
+
+model CommitteeHandover {
+  id                String              @id @default(uuid()) @db.Uuid
+  roleTransferred   CommitteeOfficeRole @map("role_transferred")
+  fromUserId        String              @map("from_user_id") @db.Uuid
+  fromUser          User                @relation("HandoverFrom", fields: [fromUserId], references: [id])
+  toUserId          String              @map("to_user_id") @db.Uuid
+  toUser            User                @relation("HandoverTo", fields: [toUserId], references: [id])
+  initiatedByUserId String              @map("initiated_by_user_id") @db.Uuid
+  initiatedByUser   User                @relation("HandoverInitiated", fields: [initiatedByUserId], references: [id])
+  handoverNote      String              @map("handover_note") @db.VarChar(500)
+  effectiveAt       DateTime            @default(now()) @map("effective_at")
+
+  @@index([effectiveAt(sort: Desc)])
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@map("committee_handovers")
+}
+
+model Vendor {
+  id              String                 @id @default(uuid()) @db.Uuid
+  name            String                 @db.VarChar(120)
+  serviceCategory VendorServiceCategory  @map("service_category")
+  contactPerson   String                 @map("contact_person") @db.VarChar(100)
+  phone           String                 @db.VarChar(20)
+  email           String?                @db.VarChar(120)
+  gstNumber       String?                @map("gst_number") @db.VarChar(20)
+  isActive        Boolean                @default(true) @map("is_active")
+  createdAt       DateTime               @default(now()) @map("created_at")
+  updatedAt       DateTime               @updatedAt @map("updated_at")
+  contracts       VendorAmcContract[]
+  serviceLogs     VendorServiceLog[]
+
+  @@index([serviceCategory])
+  @@index([isActive])
+  @@map("vendors")
+}
+
+model VendorAmcContract {
+  id               String            @id @default(uuid()) @db.Uuid
+  vendorId         String            @map("vendor_id") @db.Uuid
+  vendor           Vendor            @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  contractTitle    String            @map("contract_title") @db.VarChar(140)
+  startDate        DateTime          @map("start_date") @db.Date
+  endDate          DateTime          @map("end_date") @db.Date
+  annualCostPaise  Int               @map("annual_cost_paise")
+  serviceFrequency String            @map("service_frequency") @db.VarChar(60)
+  notes            String?           @db.VarChar(500)
+  isActive         Boolean           @default(true) @map("is_active")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  serviceLogs      VendorServiceLog[]
+
+  @@index([vendorId, isActive])
+  @@index([endDate])
+  @@map("vendor_amc_contracts")
+}
+
+model VendorServiceLog {
+  id             String             @id @default(uuid()) @db.Uuid
+  vendorId       String             @map("vendor_id") @db.Uuid
+  vendor         Vendor             @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  contractId     String?            @map("contract_id") @db.Uuid
+  contract       VendorAmcContract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  servicedAt     DateTime           @map("serviced_at") @db.Date
+  summary        String             @db.VarChar(500)
+  loggedByUserId String             @map("logged_by_user_id") @db.Uuid
+  loggedByUser   User               @relation(fields: [loggedByUserId], references: [id])
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  @@index([vendorId, servicedAt(sort: Desc)])
+  @@index([contractId])
+  @@map("vendor_service_logs")
+}
+
+model MaintenanceBill {
+  id              String                 @id @default(uuid()) @db.Uuid
+  flatId          String                 @map("flat_id") @db.Uuid
+  flat            Flat                   @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  billingPeriod   String                 @map("billing_period") @db.VarChar(7)
+  amountPaise     Int                    @map("amount_paise")
+  paidPaise       Int                    @default(0) @map("paid_paise")
+  dueDate         DateTime               @map("due_date") @db.Date
+  status          MaintenanceBillStatus  @default(PENDING)
+  paymentRef      String?                @map("payment_ref") @db.VarChar(100)
+  paidAt          DateTime?              @map("paid_at")
+  notes           String?                @db.VarChar(300)
+  createdByUserId String                 @map("created_by_user_id") @db.Uuid
+  createdByUser   User                   @relation(fields: [createdByUserId], references: [id])
+  createdAt       DateTime               @default(now()) @map("created_at")
+  updatedAt       DateTime               @updatedAt @map("updated_at")
+
+  @@unique([flatId, billingPeriod])
+  @@index([status])
+  @@index([dueDate])
+  @@index([billingPeriod])
+  @@map("maintenance_bills")
+}
+
+model SocietyExpense {
+  id                String                  @id @default(uuid()) @db.Uuid
+  title             String                  @db.VarChar(140)
+  category          SocietyExpenseCategory
+  vendorName        String                  @map("vendor_name") @db.VarChar(120)
+  amountPaise       Int                     @map("amount_paise")
+  expenseDate       DateTime                @map("expense_date") @db.Date
+  paymentMode       ExpensePaymentMode      @map("payment_mode")
+  referenceNumber   String?                 @map("reference_number") @db.VarChar(80)
+  receiptFileName   String?                 @map("receipt_file_name") @db.VarChar(140)
+  receiptMimeType   String?                 @map("receipt_mime_type") @db.VarChar(60)
+  receiptStorageKey String?                 @map("receipt_storage_key")
+  loggedByUserId    String                  @map("logged_by_user_id") @db.Uuid
+  loggedByUser      User                    @relation(fields: [loggedByUserId], references: [id])
+  createdAt         DateTime                @default(now()) @map("created_at")
+
+  @@index([category])
+  @@index([expenseDate])
+  @@map("society_expenses")
+}
+
+model NocCertificate {
+  id             String   @id @default(uuid()) @db.Uuid
+  nocNumber      String   @unique @map("noc_number") @db.VarChar(20)
+  flatId         String   @map("flat_id") @db.Uuid
+  flat           Flat     @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  purpose        String   @db.VarChar(200)
+  issuedByUserId String   @map("issued_by_user_id") @db.Uuid
+  issuedByUser   User     @relation(fields: [issuedByUserId], references: [id])
+  issuedAt       DateTime @default(now()) @map("issued_at")
+
+  @@index([flatId])
+  @@index([issuedAt(sort: Desc)])
+  @@map("noc_certificates")
 }

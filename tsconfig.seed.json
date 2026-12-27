@@ -12,7 +12,9 @@
     "prisma/seed.ts",
     "prisma/seed-daily-help.ts",
     "prisma/seed-helpdesk-amenities.ts",
-    "prisma/seed-directory-kyc.ts"
+    "prisma/seed-directory-kyc.ts",
+    "prisma/seed-governance-ledger.ts",
+    "prisma/seed-ledger.ts"
   ],
   "exclude": ["prisma/**/*.spec.ts", "node_modules", "dist"]
 }

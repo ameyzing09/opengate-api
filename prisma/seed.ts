@@ -2,6 +2,7 @@ import { NoticeCategory, PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { seedDailyHelpAndVehicles } from './seed-daily-help.js';
 import { seedDirectoryAndKyc } from './seed-directory-kyc.js';
+import { seedGovernanceVendorsLedger } from './seed-governance-ledger.js';
 import { seedHelpdeskAndAmenities } from './seed-helpdesk-amenities.js';
 
 const prisma = new PrismaClient();
@@ -74,6 +75,12 @@ async function main(): Promise<void> {
       flatId: flatByLabel.get('B-304'),
     },
     {
+      email: 'resident-b304@opengate.local',
+      displayName: 'Resident B-304',
+      role: Role.RESIDENT,
+      flatId: flatByLabel.get('B-304'),
+    },
+    {
       email: 'resident-a101@opengate.local',
       displayName: 'Resident A-101',
       role: Role.RESIDENT,
@@ -105,6 +112,7 @@ async function main(): Promise<void> {
   await seedDailyHelpAndVehicles(prisma, flatByLabel);
   await seedHelpdeskAndAmenities(prisma, flatByLabel);
   await seedDirectoryAndKyc(prisma, flatByLabel);
+  await seedGovernanceVendorsLedger(prisma, flatByLabel);
 }
 
 async function seedCommunity(): Promise<void> {
