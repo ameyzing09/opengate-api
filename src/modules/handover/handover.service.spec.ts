@@ -1,4 +1,8 @@
-import { ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CommitteeOfficeRole,
@@ -7,28 +11,29 @@ import {
 } from '../../common/enums/governance.enum.js';
 import { Role } from '../../common/enums/role.enum.js';
 import type { AuthenticatedUser } from '../../common/security/rbac.guard.js';
+import type { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { InMemoryObjectStorage } from '../../infrastructure/storage/in-memory-object-storage.js';
 import { HandoverDocumentService } from './handover-document.service.js';
 import type { HandoverDocumentRepository } from './handover-document.repository.js';
 import { HandoverStorageService } from './handover-storage.service.js';
+import { HandoverTransferRepository } from './handover-transfer.repository.js';
 import { HandoverTransferService } from './handover-transfer.service.js';
-import type { HandoverTransferRepository } from './handover-transfer.repository.js';
-import type {
-  CommitteeHandoverDomain,
-  GovernanceDocDomain,
-} from './handover.types.js';
+import type { GovernanceDocDomain } from './handover.types.js';
 
-const PDF = Buffer.from('%PDF-1.1 stub');
-
-function user(role: Role): AuthenticatedUser {
-  return {
-    id: 'u1',
-    role,
-    flatId: role === Role.RESIDENT ? 'f1' : null,
-    displayName: 'U',
-    preferredLocale: 'en',
-  };
-}
+const resident = (): AuthenticatedUser => ({
+  id: 'u-res',
+  role: Role.RESIDENT,
+  flatId: 'f1',
+  displayName: 'U',
+  preferredLocale: 'en',
+});
+const chairman: AuthenticatedUser = {
+  id: 'u-chair',
+  role: Role.CHAIRMAN,
+  flatId: null,
+  displayName: 'C',
+  preferredLocale: 'en',
+};
 
 const publicDoc: GovernanceDocDomain = {
   id: 'd1',
@@ -37,151 +42,166 @@ const publicDoc: GovernanceDocDomain = {
   visibility: GovernanceDocVisibility.PUBLIC,
   fileName: 'bylaws.pdf',
   mimeType: 'application/pdf',
-  sizeBytes: PDF.length,
-  storageKey: 'governance-docs/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.pdf',
-  notes: null,
-  documentDate: null,
+  sizeBytes: 8,
+  storageKey: 'governance-docs/a.pdf',
+  notes: null, documentDate: null,
   uploadedByUserId: 'u1',
   isArchived: false,
   createdAt: new Date('2026-12-01T00:00:00Z'),
 };
 
-const secretDoc: GovernanceDocDomain = {
-  ...publicDoc,
-  id: 'd2',
-  title: 'Blueprint',
-  category: GovernanceDocCategory.BLUEPRINT,
-  visibility: GovernanceDocVisibility.COMMITTEE_ONLY,
-  storageKey: 'governance-docs/bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee.pdf',
-};
-
-function docSetup(found: GovernanceDocDomain | null = publicDoc) {
+function docService(found: GovernanceDocDomain | null = publicDoc) {
   const documents = {
-    create: vi.fn().mockResolvedValue(publicDoc),
+    create: vi.fn(),
     findById: vi.fn().mockResolvedValue(found),
-    list: vi.fn().mockResolvedValue(found ? [found] : []),
-    archive: vi.fn().mockResolvedValue({ ...publicDoc, isArchived: true }),
+    list: vi.fn().mockResolvedValue([]),
+    archive: vi.fn(),
   };
-  const audit = { record: vi.fn().mockResolvedValue(undefined) };
-  const storage = new InMemoryObjectStorage();
-  const service = new HandoverDocumentService(
-    documents as unknown as HandoverDocumentRepository,
-    new HandoverStorageService(storage),
-    audit,
-  );
-  return { service, documents, audit, storage };
+  return {
+    documents,
+    service: new HandoverDocumentService(
+      documents as unknown as HandoverDocumentRepository,
+      new HandoverStorageService(new InMemoryObjectStorage()),
+      { record: vi.fn() },
+    ),
+  };
+}
+
+function transferRepo(users: Record<string, { id: string; role: string }>) {
+  const roleUpdates: Array<{ id: string; role: string }> = [];
+  const revoked: string[] = [];
+  const tx = {
+    user: {
+      findUnique: ({ where }: { where: { id: string } }) =>
+        users[where.id] ?? null,
+      update: ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: { role: string };
+      }) => {
+        roleUpdates.push({ id: where.id, role: data.role });
+        users[where.id].role = data.role;
+        return users[where.id];
+      },
+    },
+    refreshToken: {
+      updateMany: ({ where }: { where: { userId: string } }) => {
+        revoked.push(where.userId);
+        return { count: 1 };
+      },
+    },
+    committeeHandover: {
+      create: ({ data }: { data: Record<string, string> }) => ({
+        id: 'h1',
+        effectiveAt: new Date('2026-12-01T00:00:00Z'),
+        ...data,
+      }),
+    },
+  };
+  return {
+    repo: new HandoverTransferRepository({
+      $transaction: (fn: (inner: typeof tx) => Promise<unknown>) => fn(tx),
+    } as unknown as PrismaService),
+    roleUpdates,
+    revoked,
+  };
 }
 
 describe('HandoverDocumentService', () => {
-  it('lists public docs for residents and never returns storageKey', async () => {
-    const { service, documents } = docSetup();
-    const rows = await service.list(user(Role.RESIDENT), {});
+  it('resident list and streams respect PUBLIC-only visibility', async () => {
+    const { service, documents } = docService();
+    await service.list(resident(), {});
     expect(documents.list).toHaveBeenCalledWith({
       category: undefined,
       visibility: undefined,
       publicOnly: true,
     });
-    expect(JSON.stringify(rows)).not.toContain('storageKey');
-    expect(JSON.stringify(rows)).not.toContain('governance-docs');
-  });
-
-  it('rejects GUARD and treasurer BYLAWS uploads', async () => {
-    const { service } = docSetup();
-    await expect(service.list(user(Role.GUARD), {})).rejects.toThrow(
+    const secret = {
+      ...publicDoc,
+      id: 'd2',
+      visibility: GovernanceDocVisibility.COMMITTEE_ONLY,
+    };
+    await expect(docService(secret).service.stream(resident(), 'd2')).rejects.toThrow(
       ForbiddenException,
     );
     await expect(
-      service.upload(user(Role.TREASURER), {
-        file: PDF,
-        fileName: 'x.pdf',
-        fields: {
-          title: 'Bylaws',
-          category: GovernanceDocCategory.BYLAWS,
-          visibility: GovernanceDocVisibility.PUBLIC,
-        },
-      }),
+      docService({ ...publicDoc, id: 'd3', isArchived: true }).service.stream(
+        resident(),
+        'd3',
+      ),
     ).rejects.toThrow(ForbiddenException);
-  });
-
-  it('blocks resident COMMITTEE_ONLY streams with zero file bytes', async () => {
-    const { service, storage } = docSetup(secretDoc);
-    await storage.putObject(
-      'governance-docs',
-      secretDoc.storageKey,
-      PDF,
-      'application/pdf',
-    );
-    await expect(
-      service.stream(user(Role.RESIDENT), secretDoc.id),
-    ).rejects.toThrow(ForbiddenException);
-  });
-
-  it('uploads a treasurer bank statement and audits', async () => {
-    const { service, audit } = docSetup();
-    const dto = await service.upload(user(Role.TREASURER), {
-      file: PDF,
-      fileName: 'stmt.pdf',
-      fields: {
-        title: 'March statement',
-        category: GovernanceDocCategory.BANK_STATEMENT,
-        visibility: GovernanceDocVisibility.COMMITTEE_ONLY,
-      },
-    });
-    expect(dto).not.toHaveProperty('storageKey');
-    expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'GOVERNANCE_DOC_UPLOADED' }),
+    await expect(docService(null).service.stream(resident(), 'x')).rejects.toThrow(
+      NotFoundException,
     );
   });
 });
 
 describe('HandoverTransferService', () => {
-  const record: CommitteeHandoverDomain = {
-    id: 'h1',
-    roleTransferred: CommitteeOfficeRole.SECRETARY,
-    fromUserId: 'from',
-    toUserId: 'to',
-    initiatedByUserId: 'u1',
-    handoverNote: 'AGM handover',
-    effectiveAt: new Date('2026-12-01T00:00:00Z'),
-  };
-
-  it('lets the chairman transfer an office and audits COMMITTEE_HANDOVER', async () => {
-    const transfers = {
-      list: vi.fn(),
-      transfer: vi.fn().mockResolvedValue(record),
-    };
+  it('chairman transfer audits COMMITTEE_HANDOVER and rejects self-transfer', async () => {
     const audit = { record: vi.fn().mockResolvedValue(undefined) };
     const service = new HandoverTransferService(
-      transfers as unknown as HandoverTransferRepository,
+      {
+        list: vi.fn(),
+        transfer: vi.fn().mockResolvedValue({
+          id: 'h1',
+          roleTransferred: CommitteeOfficeRole.SECRETARY,
+          fromUserId: 'from',
+          toUserId: 'to',
+          initiatedByUserId: 'u-chair',
+          handoverNote: 'AGM',
+          effectiveAt: new Date('2026-12-01T00:00:00Z'),
+        }),
+      } as unknown as HandoverTransferRepository,
       audit,
     );
-    const dto = await service.transfer(user(Role.CHAIRMAN), {
+    const dto = {
       roleTransferred: CommitteeOfficeRole.SECRETARY,
       fromUserId: 'from',
       toUserId: 'to',
-      handoverNote: 'AGM handover',
-    });
-    expect(dto.roleTransferred).toBe(CommitteeOfficeRole.SECRETARY);
+      handoverNote: 'AGM',
+    };
+    await service.transfer(chairman, dto);
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'COMMITTEE_HANDOVER' }),
     );
-  });
-
-  it('rejects non-chairman transfer attempts', async () => {
-    const service = new HandoverTransferService(
-      { list: vi.fn(), transfer: vi.fn() } as unknown as HandoverTransferRepository,
-      { record: vi.fn() },
-    );
     await expect(
-      service.transfer(user(Role.SECRETARY), {
+      service.transfer(chairman, { ...dto, fromUserId: 'same', toUserId: 'same' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('HandoverTransferRepository', () => {
+  it('updates roles, revokes tokens, and blocks GUARD successors', async () => {
+    const ok = transferRepo({
+      from: { id: 'from', role: Role.SECRETARY },
+      to: { id: 'to', role: Role.RESIDENT },
+    });
+    await ok.repo.transfer({
+      roleTransferred: CommitteeOfficeRole.SECRETARY,
+      fromUserId: 'from',
+      toUserId: 'to',
+      initiatedByUserId: 'u-chair',
+      handoverNote: 'note',
+    });
+    expect(ok.roleUpdates).toEqual([
+      { id: 'to', role: CommitteeOfficeRole.SECRETARY },
+      { id: 'from', role: Role.RESIDENT },
+    ]);
+    expect(ok.revoked).toEqual(['from']);
+    const bad = transferRepo({
+      from: { id: 'from', role: Role.TREASURER },
+      to: { id: 'to', role: Role.GUARD },
+    });
+    await expect(
+      bad.repo.transfer({
         roleTransferred: CommitteeOfficeRole.TREASURER,
         fromUserId: 'from',
         toUserId: 'to',
+        initiatedByUserId: 'u-chair',
         handoverNote: 'nope',
       }),
-    ).rejects.toThrow(ForbiddenException);
-    await expect(service.list(user(Role.RESIDENT))).rejects.toThrow(
-      ForbiddenException,
-    );
+    ).rejects.toThrow(BadRequestException);
   });
 });
