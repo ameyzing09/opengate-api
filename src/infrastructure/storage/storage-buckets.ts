@@ -2,6 +2,8 @@ export const STORAGE_BUCKETS = [
   'gate-photos',
   'kyc-vault',
   'helpdesk-photos',
+  'governance-docs',
+  'ledger-receipts',
 ] as const;
 
 export type StorageBucket = (typeof STORAGE_BUCKETS)[number];

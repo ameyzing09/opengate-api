@@ -4,6 +4,24 @@ Release version is **`package.json` → `version`** (semver). It appears on ever
 
 Bump rules for agents and deploys: [`.cursor/rules/00-backend-core.mdc`](.cursor/rules/00-backend-core.mdc) and [`deploy/README.md`](deploy/README.md#api-release-version-packagejson).
 
+## [0.7.0] — 2026-12-28
+
+### Added
+
+- `GET /api/v1/handover/eligible-users` — Chairman-only picker of active non-guard users (`id`, `displayName`, `role`, `flatLabel`). Phone, email, password hash, identifier, and KYC fields are excluded from the query and the response.
+
+## [0.6.0] — 2026-12-28
+
+Phase 1 Feature 5B (Module C completion): digital handover vault, committee transfer, vendor AMC tracker, and transparent maintenance ledger.
+
+### Added
+
+- Governance documents in private `governance-docs` with PUBLIC vs COMMITTEE_ONLY visibility and authenticated streaming (no storage keys in JSON).
+- Chairman-only committee office transfer with refresh-token revocation.
+- MC-only vendor directory, AMC contracts, expiry alerts, and service logs.
+- Maintenance bills in integer paise, treasurer-only defaulter list, NOCs blocked by `PENDING_DUES_EXIST`, and resident-visible society expenses/receipts in `ledger-receipts`.
+- Migration `20261228010000_phase1_handover_vendors_ledger` with paise and date-window CHECK constraints.
+
 ## [0.5.0] — 2026-12-27
 
 Phase 1 Feature 5A (Module B completion): flat directory, tenant KYC vault, lease-expiry alerts, compiled Docker seed.

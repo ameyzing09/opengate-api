@@ -22,7 +22,7 @@ flowchart LR
 | `opengate-ui` | Static PWA; proxies `/api/*` to the API | **Yes** — `${APP_PORT:-8080}` |
 | `opengate-api` | NestJS API; runs `prisma migrate deploy` on start | No (internal) |
 | `postgres` | PostgreSQL 16 + pgvector | No (internal) |
-| `minio` | Private object storage (`gate-photos`, `kyc-vault`, `helpdesk-photos`); **built from upstream MinIO git tags** (Docker Hub `minio/*` images are gone) | No (internal) |
+| `minio` | Private object storage (`gate-photos`, `kyc-vault`, `helpdesk-photos`, `governance-docs`, `ledger-receipts`); **built from upstream MinIO git tags** (Docker Hub `minio/*` images are gone) | No (internal) |
 | `minio-init` | One-shot bucket setup (`mc` built from source); `restart: no` so it exits after success | No |
 | `cloudflared` | Optional HTTPS tunnel | No (`--profile tunnel`) |
 

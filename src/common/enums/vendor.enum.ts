@@ -1,0 +1,16 @@
+export enum VendorServiceCategory {
+  LIFT = 'LIFT',
+  GENERATOR = 'GENERATOR',
+  CCTV = 'CCTV',
+  WATER_TANK = 'WATER_TANK',
+  SECURITY = 'SECURITY',
+  HOUSEKEEPING = 'HOUSEKEEPING',
+  PLUMBING = 'PLUMBING',
+  ELECTRICAL = 'ELECTRICAL',
+  OTHER = 'OTHER',
+}
+
+export enum AmcAlertSeverity {
+  EXPIRED = 'EXPIRED',
+  EXPIRING_SOON = 'EXPIRING_SOON',
+}

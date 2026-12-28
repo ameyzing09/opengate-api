@@ -1,0 +1,21 @@
+export enum GovernanceDocCategory {
+  REGISTRATION_CERT = 'REGISTRATION_CERT',
+  BYLAWS = 'BYLAWS',
+  BLUEPRINT = 'BLUEPRINT',
+  AGM_MINUTES = 'AGM_MINUTES',
+  SGM_MINUTES = 'SGM_MINUTES',
+  AMC_CONTRACT = 'AMC_CONTRACT',
+  BANK_STATEMENT = 'BANK_STATEMENT',
+  OTHER = 'OTHER',
+}
+
+export enum GovernanceDocVisibility {
+  PUBLIC = 'PUBLIC',
+  COMMITTEE_ONLY = 'COMMITTEE_ONLY',
+}
+
+export enum CommitteeOfficeRole {
+  CHAIRMAN = 'CHAIRMAN',
+  SECRETARY = 'SECRETARY',
+  TREASURER = 'TREASURER',
+}

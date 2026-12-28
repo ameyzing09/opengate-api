@@ -12,10 +12,13 @@ import { DirectoryModule } from './modules/directory/directory.module.js';
 import { GateModule } from './modules/gate/gate.module.js';
 import { HelpdeskModule } from './modules/helpdesk/helpdesk.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { HandoverModule } from './modules/handover/handover.module.js';
 import { KycModule } from './modules/kyc/kyc.module.js';
+import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { NoticesModule } from './modules/notices/notices.module.js';
 import { PollsModule } from './modules/polls/polls.module.js';
 import { VehiclesModule } from './modules/vehicles/vehicles.module.js';
+import { VendorsModule } from './modules/vendors/vendors.module.js';
 
 @Module({
   imports: [
@@ -42,6 +45,9 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module.js';
     AmenitiesModule,
     DirectoryModule,
     KycModule,
+    HandoverModule,
+    VendorsModule,
+    LedgerModule,
   ],
 })
 export class AppModule {}
