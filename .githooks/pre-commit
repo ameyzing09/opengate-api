@@ -1,0 +1,9 @@
+#!/bin/sh
+branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+if [ "$branch" = "master" ] || [ "$branch" = "main" ]; then
+  printf '%s\n' \
+    "Refusing to commit on '$branch'." \
+    "Create a branch first: git checkout -b feat/your-change" \
+    >&2
+  exit 1
+fi
