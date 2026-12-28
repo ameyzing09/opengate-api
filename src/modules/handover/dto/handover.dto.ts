@@ -14,6 +14,7 @@ import {
   GovernanceDocCategory,
   GovernanceDocVisibility,
 } from '../../../common/enums/governance.enum.js';
+import { Role } from '../../../common/enums/role.enum.js';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -78,4 +79,33 @@ export class CreateCommitteeHandoverDto {
   @MinLength(1)
   @MaxLength(500)
   handoverNote!: string;
+}
+
+const ELIGIBLE_ROLES = [
+  Role.CHAIRMAN,
+  Role.SECRETARY,
+  Role.TREASURER,
+  Role.RESIDENT,
+] as const;
+
+export class EligibleHandoverUserDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  displayName!: string;
+
+  @ApiProperty({ enum: ELIGIBLE_ROLES })
+  role!: (typeof ELIGIBLE_ROLES)[number];
+
+  @ApiProperty({ type: String, nullable: true, example: 'B-304' })
+  flatLabel!: string | null;
+}
+
+export class EligibleHandoverUserListDto {
+  @ApiProperty({ type: [EligibleHandoverUserDto] })
+  data!: EligibleHandoverUserDto[];
+
+  @ApiProperty({ description: 'API release version' })
+  version!: string;
 }

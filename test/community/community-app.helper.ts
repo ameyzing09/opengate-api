@@ -21,11 +21,14 @@ import { AuthModule } from '../../src/modules/auth/auth.module.js';
 import { DailyHelpModule } from '../../src/modules/daily-help/daily-help.module.js';
 import { DirectoryModule } from '../../src/modules/directory/directory.module.js';
 import { GateModule } from '../../src/modules/gate/gate.module.js';
+import { HandoverModule } from '../../src/modules/handover/handover.module.js';
 import { HelpdeskModule } from '../../src/modules/helpdesk/helpdesk.module.js';
 import { KycModule } from '../../src/modules/kyc/kyc.module.js';
+import { LedgerModule } from '../../src/modules/ledger/ledger.module.js';
 import { NoticesModule } from '../../src/modules/notices/notices.module.js';
 import { PollsModule } from '../../src/modules/polls/polls.module.js';
 import { VehiclesModule } from '../../src/modules/vehicles/vehicles.module.js';
+import { VendorsModule } from '../../src/modules/vendors/vendors.module.js';
 
 process.env.STORAGE_DRIVER ??= 'memory';
 
@@ -87,6 +90,9 @@ export async function bootCommunityApp(): Promise<CommunityHarness> {
       AmenitiesModule,
       DirectoryModule,
       KycModule,
+      HandoverModule,
+      VendorsModule,
+      LedgerModule,
     ],
   }).compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(

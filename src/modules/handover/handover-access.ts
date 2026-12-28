@@ -31,6 +31,12 @@ export function assertMcRole(user: AuthenticatedUser): void {
   }
 }
 
+export function assertChairman(user: AuthenticatedUser): void {
+  if (user.role !== Role.CHAIRMAN) {
+    throw new ForbiddenException('Insufficient role for this resource');
+  }
+}
+
 export function assertUploadCategory(
   user: AuthenticatedUser,
   category: GovernanceDocCategory,

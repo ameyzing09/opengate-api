@@ -3,6 +3,7 @@ import type {
   GovernanceDocCategory,
   GovernanceDocVisibility,
 } from '../../common/enums/governance.enum.js';
+import type { Role } from '../../common/enums/role.enum.js';
 
 export type GovernanceDocDomain = {
   id: string;
@@ -77,6 +78,21 @@ export type StreamedGovernanceFile = {
   body: Buffer;
   contentType: string;
   fileName: string;
+};
+
+export type EligibleUserDomain = {
+  id: string;
+  displayName: string;
+  role: Role;
+  wing: string | null;
+  flatNumber: string | null;
+};
+
+export type EligibleUserDto = {
+  id: string;
+  displayName: string;
+  role: Exclude<Role, Role.GUARD>;
+  flatLabel: string | null;
 };
 
 export type TransferOfficeInput = {

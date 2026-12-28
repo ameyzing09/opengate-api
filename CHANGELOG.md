@@ -4,6 +4,12 @@ Release version is **`package.json` → `version`** (semver). It appears on ever
 
 Bump rules for agents and deploys: [`.cursor/rules/00-backend-core.mdc`](.cursor/rules/00-backend-core.mdc) and [`deploy/README.md`](deploy/README.md#api-release-version-packagejson).
 
+## [0.7.0] — 2026-12-28
+
+### Added
+
+- `GET /api/v1/handover/eligible-users` — Chairman-only picker of active non-guard users (`id`, `displayName`, `role`, `flatLabel`). Phone, email, password hash, identifier, and KYC fields are excluded from the query and the response.
+
 ## [0.6.0] — 2026-12-28
 
 Phase 1 Feature 5B (Module C completion): digital handover vault, committee transfer, vendor AMC tracker, and transparent maintenance ledger.

@@ -6,6 +6,8 @@ import { AuthModule } from '../auth/auth.module.js';
 import { HandoverController } from './handover.controller.js';
 import { HandoverDocumentRepository } from './handover-document.repository.js';
 import { HandoverDocumentService } from './handover-document.service.js';
+import { HandoverEligibleUsersRepository } from './handover-eligible-users.repository.js';
+import { HandoverEligibleUsersService } from './handover-eligible-users.service.js';
 import { HandoverStorageService } from './handover-storage.service.js';
 import { HandoverTransferRepository } from './handover-transfer.repository.js';
 import { HandoverTransferService } from './handover-transfer.service.js';
@@ -16,9 +18,11 @@ import { HandoverTransferService } from './handover-transfer.service.js';
   providers: [
     HandoverDocumentService,
     HandoverTransferService,
+    HandoverEligibleUsersService,
     HandoverStorageService,
     HandoverDocumentRepository,
     HandoverTransferRepository,
+    HandoverEligibleUsersRepository,
     RbacGuard,
   ],
 })

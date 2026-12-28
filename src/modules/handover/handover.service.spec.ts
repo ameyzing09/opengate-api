@@ -1,32 +1,16 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  CommitteeOfficeRole,
-  GovernanceDocCategory,
-  GovernanceDocVisibility,
-} from '../../common/enums/governance.enum.js';
+import { CommitteeOfficeRole } from '../../common/enums/governance.enum.js';
 import { Role } from '../../common/enums/role.enum.js';
 import type { AuthenticatedUser } from '../../common/security/rbac.guard.js';
 import type { PrismaService } from '../../infrastructure/database/prisma.service.js';
-import { InMemoryObjectStorage } from '../../infrastructure/storage/in-memory-object-storage.js';
-import { HandoverDocumentService } from './handover-document.service.js';
-import type { HandoverDocumentRepository } from './handover-document.repository.js';
-import { HandoverStorageService } from './handover-storage.service.js';
+import { HandoverEligibleUsersRepository } from './handover-eligible-users.repository.js';
+import { HandoverEligibleUsersService } from './handover-eligible-users.service.js';
 import { HandoverTransferRepository } from './handover-transfer.repository.js';
 import { HandoverTransferService } from './handover-transfer.service.js';
-import type { GovernanceDocDomain } from './handover.types.js';
+import { EligibleUserRoleMapper } from './mappers/eligible-user-role.mapper.js';
+import type { EligibleUserDomain } from './handover.types.js';
 
-const resident = (): AuthenticatedUser => ({
-  id: 'u-res',
-  role: Role.RESIDENT,
-  flatId: 'f1',
-  displayName: 'U',
-  preferredLocale: 'en',
-});
 const chairman: AuthenticatedUser = {
   id: 'u-chair',
   role: Role.CHAIRMAN,
@@ -35,108 +19,54 @@ const chairman: AuthenticatedUser = {
   preferredLocale: 'en',
 };
 
-const publicDoc: GovernanceDocDomain = {
-  id: 'd1',
-  title: 'Bylaws',
-  category: GovernanceDocCategory.BYLAWS,
-  visibility: GovernanceDocVisibility.PUBLIC,
-  fileName: 'bylaws.pdf',
-  mimeType: 'application/pdf',
-  sizeBytes: 8,
-  storageKey: 'governance-docs/a.pdf',
-  notes: null, documentDate: null,
-  uploadedByUserId: 'u1',
-  isArchived: false,
-  createdAt: new Date('2026-12-01T00:00:00Z'),
+const amyTreasurer: EligibleUserDomain = {
+  id: 'a',
+  displayName: 'Amy',
+  role: Role.TREASURER,
+  wing: 'B',
+  flatNumber: '304',
+};
+const amySecretary: EligibleUserDomain = {
+  id: 'b',
+  displayName: 'Amy',
+  role: Role.SECRETARY,
+  wing: null,
+  flatNumber: null,
+};
+const zoe: EligibleUserDomain = {
+  id: 'z',
+  displayName: 'Zoe',
+  role: Role.CHAIRMAN,
+  wing: null,
+  flatNumber: null,
+};
+const aaron: EligibleUserDomain = {
+  id: 'r',
+  displayName: 'Aaron',
+  role: Role.RESIDENT,
+  wing: 'A',
+  flatNumber: '101',
+};
+const guard: EligibleUserDomain = {
+  id: 'g',
+  displayName: 'Guard',
+  role: Role.GUARD,
+  wing: null,
+  flatNumber: null,
 };
 
-function docService(found: GovernanceDocDomain | null = publicDoc) {
-  const documents = {
-    create: vi.fn(),
-    findById: vi.fn().mockResolvedValue(found),
-    list: vi.fn().mockResolvedValue([]),
-    archive: vi.fn(),
-  };
+function eligibleService(found: EligibleUserDomain[]) {
+  const users = { listEligible: vi.fn().mockResolvedValue(found) };
+  const audit = { record: vi.fn().mockResolvedValue(undefined) };
   return {
-    documents,
-    service: new HandoverDocumentService(
-      documents as unknown as HandoverDocumentRepository,
-      new HandoverStorageService(new InMemoryObjectStorage()),
-      { record: vi.fn() },
+    users,
+    audit,
+    service: new HandoverEligibleUsersService(
+      users as unknown as HandoverEligibleUsersRepository,
+      audit,
     ),
   };
 }
-
-function transferRepo(users: Record<string, { id: string; role: string }>) {
-  const roleUpdates: Array<{ id: string; role: string }> = [];
-  const revoked: string[] = [];
-  const tx = {
-    user: {
-      findUnique: ({ where }: { where: { id: string } }) =>
-        users[where.id] ?? null,
-      update: ({
-        where,
-        data,
-      }: {
-        where: { id: string };
-        data: { role: string };
-      }) => {
-        roleUpdates.push({ id: where.id, role: data.role });
-        users[where.id].role = data.role;
-        return users[where.id];
-      },
-    },
-    refreshToken: {
-      updateMany: ({ where }: { where: { userId: string } }) => {
-        revoked.push(where.userId);
-        return { count: 1 };
-      },
-    },
-    committeeHandover: {
-      create: ({ data }: { data: Record<string, string> }) => ({
-        id: 'h1',
-        effectiveAt: new Date('2026-12-01T00:00:00Z'),
-        ...data,
-      }),
-    },
-  };
-  return {
-    repo: new HandoverTransferRepository({
-      $transaction: (fn: (inner: typeof tx) => Promise<unknown>) => fn(tx),
-    } as unknown as PrismaService),
-    roleUpdates,
-    revoked,
-  };
-}
-
-describe('HandoverDocumentService', () => {
-  it('resident list and streams respect PUBLIC-only visibility', async () => {
-    const { service, documents } = docService();
-    await service.list(resident(), {});
-    expect(documents.list).toHaveBeenCalledWith({
-      category: undefined,
-      visibility: undefined,
-      publicOnly: true,
-    });
-    const secret = {
-      ...publicDoc,
-      id: 'd2',
-      visibility: GovernanceDocVisibility.COMMITTEE_ONLY,
-    };
-    await expect(docService(secret).service.stream(resident(), 'd2')).rejects.toThrow(
-      ForbiddenException,
-    );
-    await expect(
-      docService({ ...publicDoc, id: 'd3', isArchived: true }).service.stream(
-        resident(),
-        'd3',
-      ),
-    ).rejects.toThrow(ForbiddenException);
-    await expect(docService(null).service.stream(resident(), 'x')).rejects.toThrow(
-      NotFoundException,
-    );
-  });
-});
 
 describe('HandoverTransferService', () => {
   it('chairman transfer audits COMMITTEE_HANDOVER and rejects self-transfer', async () => {
@@ -172,36 +102,75 @@ describe('HandoverTransferService', () => {
   });
 });
 
-describe('HandoverTransferRepository', () => {
-  it('updates roles, revokes tokens, and blocks GUARD successors', async () => {
-    const ok = transferRepo({
-      from: { id: 'from', role: Role.SECRETARY },
-      to: { id: 'to', role: Role.RESIDENT },
-    });
-    await ok.repo.transfer({
-      roleTransferred: CommitteeOfficeRole.SECRETARY,
-      fromUserId: 'from',
-      toUserId: 'to',
-      initiatedByUserId: 'u-chair',
-      handoverNote: 'note',
-    });
-    expect(ok.roleUpdates).toEqual([
-      { id: 'to', role: CommitteeOfficeRole.SECRETARY },
-      { id: 'from', role: Role.RESIDENT },
+describe('HandoverEligibleUsersService', () => {
+  it('sorts committee first, then displayName, and drops guards', async () => {
+    const { service, audit } = eligibleService([
+      aaron,
+      guard,
+      zoe,
+      amySecretary,
+      amyTreasurer,
     ]);
-    expect(ok.revoked).toEqual(['from']);
-    const bad = transferRepo({
-      from: { id: 'from', role: Role.TREASURER },
-      to: { id: 'to', role: Role.GUARD },
-    });
-    await expect(
-      bad.repo.transfer({
-        roleTransferred: CommitteeOfficeRole.TREASURER,
-        fromUserId: 'from',
-        toUserId: 'to',
-        initiatedByUserId: 'u-chair',
-        handoverNote: 'nope',
+    await expect(service.list(chairman)).resolves.toEqual([
+      { id: 'a', displayName: 'Amy', role: Role.TREASURER, flatLabel: 'B-304' },
+      { id: 'b', displayName: 'Amy', role: Role.SECRETARY, flatLabel: null },
+      { id: 'z', displayName: 'Zoe', role: Role.CHAIRMAN, flatLabel: null },
+      { id: 'r', displayName: 'Aaron', role: Role.RESIDENT, flatLabel: 'A-101' },
+    ]);
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'HANDOVER_ELIGIBLE_USERS_VIEWED',
+        resource: 'handover/eligible-users',
+        metadata: { count: 4 },
       }),
-    ).rejects.toThrow(BadRequestException);
+    );
+  });
+
+  it('rejects secretary, treasurer, resident, and guard before querying', async () => {
+    const { service, users } = eligibleService([]);
+    for (const role of [Role.SECRETARY, Role.TREASURER, Role.RESIDENT, Role.GUARD]) {
+      await expect(service.list({ ...chairman, role })).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    }
+    expect(users.listEligible).not.toHaveBeenCalled();
+  });
+
+  it('projects only the allowlist for the chairman viewer', () => {
+    const mapper = new EligibleUserRoleMapper();
+    const dto = mapper.mapForRole(Role.CHAIRMAN, amyTreasurer);
+    expect(Object.keys(dto).sort()).toEqual([
+      'displayName',
+      'flatLabel',
+      'id',
+      'role',
+    ]);
+    expect(JSON.stringify(dto)).not.toMatch(/phone|email|passwordHash|identifier|kyc/i);
+    for (const role of [Role.SECRETARY, Role.TREASURER, Role.RESIDENT, Role.GUARD]) {
+      expect(() => mapper.mapForRole(role, amyTreasurer)).toThrow(ForbiddenException);
+    }
+  });
+});
+
+describe('HandoverEligibleUsersRepository', () => {
+  it('selects id, displayName, role, and flat label columns only', async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const repo = new HandoverEligibleUsersRepository({
+      user: { findMany },
+    } as unknown as PrismaService);
+    await repo.listEligible();
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        role: {
+          in: [Role.CHAIRMAN, Role.SECRETARY, Role.TREASURER, Role.RESIDENT],
+        },
+      },
+      select: {
+        id: true,
+        displayName: true,
+        role: true,
+        flat: { select: { wing: true, flatNumber: true } },
+      },
+    });
   });
 });

@@ -14,6 +14,7 @@ import {
 import {
   ApiBearerAuth,
   ApiConsumes,
+  ApiOkResponse,
   ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
@@ -26,12 +27,15 @@ import type { AuthenticatedUser } from '../../common/security/rbac.guard.js';
 import { Roles } from '../../common/security/roles.decorator.js';
 import {
   CreateCommitteeHandoverDto,
+  EligibleHandoverUserListDto,
   ListGovernanceDocsQueryDto,
 } from './dto/handover.dto.js';
 import { HandoverDocumentService } from './handover-document.service.js';
+import { HandoverEligibleUsersService } from './handover-eligible-users.service.js';
 import { HandoverTransferService } from './handover-transfer.service.js';
 import type {
   CommitteeHandoverDto,
+  EligibleUserDto,
   GovernanceDocDto,
 } from './handover.types.js';
 import { readHandoverUpload } from './read-handover-upload.util.js';
@@ -52,6 +56,7 @@ export class HandoverController {
   constructor(
     private readonly documents: HandoverDocumentService,
     private readonly transfers: HandoverTransferService,
+    private readonly eligible: HandoverEligibleUsersService,
   ) {}
 
   @Get('documents')
@@ -98,6 +103,15 @@ export class HandoverController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<GovernanceDocDto> {
     return this.documents.archive(user, id);
+  }
+
+  @Get('eligible-users')
+  @Roles(Role.CHAIRMAN)
+  @ApiOkResponse({ type: EligibleHandoverUserListDto })
+  async listEligibleUsers(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<{ data: EligibleUserDto[] }> {
+    return { data: await this.eligible.list(user) };
   }
 
   @Get('transfers')
