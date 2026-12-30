@@ -94,6 +94,12 @@ model User {
   maintenanceBillsCreated MaintenanceBill[]
   societyExpensesLogged   SocietyExpense[]
   nocsIssued              NocCertificate[]
+  flatInvitesCreated      FlatActivationInvite[]         @relation("FlatInviteCreatedBy")
+  flatInvitesUsed         FlatActivationInvite[]         @relation("FlatInviteUsedBy")
+  registrationReviews     ResidentRegistrationRequest[]  @relation("RegistrationReviewedBy")
+  familyInvitesCreated    FamilyJoinInvite[]             @relation("FamilyInviteCreatedBy")
+  guardTokensOwned        GuardProvisionToken[]          @relation("GuardTokenGuard")
+  guardTokensCreated      GuardProvisionToken[]          @relation("GuardTokenCreatedBy")
 
   @@map("users")
 }
@@ -140,6 +146,9 @@ model Flat {
   kycDocuments       KycDocument[]
   maintenanceBills   MaintenanceBill[]
   nocCertificates    NocCertificate[]
+  activationInvites  FlatActivationInvite[]
+  registrationRequests ResidentRegistrationRequest[]
+  familyJoinInvites  FamilyJoinInvite[]
   createdAt          DateTime            @default(now()) @map("created_at")
   updatedAt          DateTime            @updatedAt @map("updated_at")
 
@@ -813,4 +822,115 @@ model NocCertificate {
   @@index([flatId])
   @@index([issuedAt(sort: Desc)])
   @@map("noc_certificates")
+}
+
+enum InviteResidentType {
+  OWNER
+  TENANT
+}
+
+enum RegistrationResidentType {
+  OWNER
+  TENANT
+  FAMILY_MEMBER
+}
+
+enum RegistrationRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model SocietyConfig {
+  id                      String    @id @default("default")
+  societyName             String    @map("society_name") @db.VarChar(120)
+  societyCode             String    @unique @map("society_code") @db.VarChar(12)
+  registrationNumber      String?   @map("registration_number") @db.VarChar(80)
+  address                 String?   @db.VarChar(300)
+  publicBaseUrl           String    @map("public_base_url") @db.VarChar(200)
+  defaultLocale           String    @default("en") @map("default_locale")
+  gateNames               String[]  @map("gate_names")
+  selfRegistrationEnabled Boolean   @default(true) @map("self_registration_enabled")
+  isBootstrapped          Boolean   @default(false) @map("is_bootstrapped")
+  bootstrappedAt          DateTime? @map("bootstrapped_at")
+  bootstrappedByUserId    String?   @map("bootstrapped_by_user_id")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+
+  @@map("society_config")
+}
+
+model FlatActivationInvite {
+  id              String             @id @default(uuid()) @db.Uuid
+  flatId          String             @map("flat_id") @db.Uuid
+  flat            Flat               @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  targetName      String             @map("target_name") @db.VarChar(120)
+  targetPhone     String?            @map("target_phone") @db.VarChar(20)
+  targetEmail     String?            @map("target_email") @db.VarChar(120)
+  residentType    InviteResidentType @map("resident_type")
+  codeHash        String             @unique @map("code_hash")
+  expiresAt       DateTime           @map("expires_at")
+  usedAt          DateTime?          @map("used_at")
+  usedByUserId    String?            @map("used_by_user_id") @db.Uuid
+  usedByUser      User?              @relation("FlatInviteUsedBy", fields: [usedByUserId], references: [id])
+  revokedAt       DateTime?          @map("revoked_at")
+  createdByUserId String             @map("created_by_user_id") @db.Uuid
+  createdByUser   User               @relation("FlatInviteCreatedBy", fields: [createdByUserId], references: [id])
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  @@index([flatId, usedAt, revokedAt])
+  @@map("flat_activation_invites")
+}
+
+model ResidentRegistrationRequest {
+  id               String                     @id @default(uuid()) @db.Uuid
+  flatId           String                     @map("flat_id") @db.Uuid
+  flat             Flat                       @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  displayName      String                     @map("display_name") @db.VarChar(120)
+  phone            String?                    @db.VarChar(20)
+  email            String?                    @db.VarChar(120)
+  passwordHash     String                     @map("password_hash")
+  residentType     RegistrationResidentType   @map("resident_type")
+  status           RegistrationRequestStatus  @default(PENDING)
+  rejectionReason  String?                    @map("rejection_reason") @db.VarChar(300)
+  reviewedByUserId String?                    @map("reviewed_by_user_id") @db.Uuid
+  reviewedByUser   User?                      @relation("RegistrationReviewedBy", fields: [reviewedByUserId], references: [id])
+  reviewedAt       DateTime?                  @map("reviewed_at")
+  createdAt        DateTime                   @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@index([flatId])
+  @@map("resident_registration_requests")
+}
+
+model FamilyJoinInvite {
+  id              String    @id @default(uuid()) @db.Uuid
+  flatId          String    @map("flat_id") @db.Uuid
+  flat            Flat      @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdByUser   User      @relation("FamilyInviteCreatedBy", fields: [createdByUserId], references: [id])
+  codeHash        String    @unique @map("code_hash")
+  maxUses         Int       @default(4) @map("max_uses")
+  usesCount       Int       @default(0) @map("uses_count")
+  expiresAt       DateTime  @map("expires_at")
+  revokedAt       DateTime? @map("revoked_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([flatId])
+  @@map("family_join_invites")
+}
+
+model GuardProvisionToken {
+  id              String    @id @default(uuid()) @db.Uuid
+  guardUserId     String    @map("guard_user_id") @db.Uuid
+  guardUser       User      @relation("GuardTokenGuard", fields: [guardUserId], references: [id], onDelete: Cascade)
+  tokenHash       String    @unique @map("token_hash")
+  expiresAt       DateTime  @map("expires_at")
+  usedAt          DateTime? @map("used_at")
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdByUser   User      @relation("GuardTokenCreatedBy", fields: [createdByUserId], references: [id])
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([guardUserId])
+  @@map("guard_provision_tokens")
 }

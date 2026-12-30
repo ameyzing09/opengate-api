@@ -21,6 +21,6 @@ import { AuthSessionService } from './auth-session.service.js';
   ],
   controllers: [AuthController],
   providers: [AuthService, AuthSessionService, AuthRepository, JwtAuthGuard],
-  exports: [JwtModule, JwtAuthGuard, AuthService],
+  exports: [JwtModule, JwtAuthGuard, AuthService, AuthSessionService],
 })
 export class AuthModule {}

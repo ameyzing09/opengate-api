@@ -108,6 +108,26 @@ async function main(): Promise<void> {
     });
   }
 
+  await prisma.societyConfig.upsert({
+    where: { id: 'default' },
+    create: {
+      id: 'default',
+      societyName: 'OpenGate Demo Residency',
+      societyCode: 'OPENGATE1',
+      publicBaseUrl: 'http://localhost:8080',
+      defaultLocale: 'en',
+      gateNames: ['Main Gate'],
+      selfRegistrationEnabled: true,
+      isBootstrapped: true,
+      bootstrappedAt: new Date(),
+    },
+    update: {
+      societyName: 'OpenGate Demo Residency',
+      societyCode: 'OPENGATE1',
+      publicBaseUrl: 'http://localhost:8080',
+      isBootstrapped: true,
+    },
+  });
   await seedCommunity();
   await seedDailyHelpAndVehicles(prisma, flatByLabel);
   await seedHelpdeskAndAmenities(prisma, flatByLabel);

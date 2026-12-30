@@ -16,6 +16,7 @@ import { HandoverModule } from './modules/handover/handover.module.js';
 import { KycModule } from './modules/kyc/kyc.module.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { NoticesModule } from './modules/notices/notices.module.js';
+import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { PollsModule } from './modules/polls/polls.module.js';
 import { VehiclesModule } from './modules/vehicles/vehicles.module.js';
@@ -36,6 +37,7 @@ import { VendorsModule } from './modules/vendors/vendors.module.js';
     AiWorkerModule,
     HealthModule,
     AuthModule,
+    OnboardingModule,
     GateModule,
     NoticesModule,
     NotificationsModule,
