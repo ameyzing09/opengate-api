@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { NoticeCategory } from '../../common/enums/notice-category.enum.js';
 import { Role } from '../../common/enums/role.enum.js';
@@ -12,6 +13,7 @@ import {
 } from '../../common/interfaces/audit-logger.interface.js';
 import type { Paginated } from '../../common/pagination/paginated.js';
 import type { AuthenticatedUser } from '../../common/security/rbac.guard.js';
+import { GatePushNotifier } from '../notifications/gate-push.notifier.js';
 import { CreateNoticeDto } from './dto/create-notice.dto.js';
 import { NoticeRoleMapper } from './mappers/notice-role.mapper.js';
 import { NoticesRepository } from './notices.repository.js';
@@ -35,6 +37,7 @@ export class NoticesService {
   constructor(
     private readonly noticesRepository: NoticesRepository,
     @Inject(AUDIT_LOGGER) private readonly audit: IAuditLogger,
+    @Optional() private readonly push?: GatePushNotifier,
   ) {}
 
   async create(
@@ -55,6 +58,9 @@ export class NoticesService {
       resource: `notices/${record.id}`,
       metadata: { noticeId: record.id, category: record.category },
     });
+    if (record.category === NoticeCategory.EMERGENCY) {
+      void this.push?.notifyEmergency();
+    }
     const totalFlats = await this.noticesRepository.countFlats();
     const domain: NoticeDomain = {
       ...record,

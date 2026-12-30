@@ -9,6 +9,7 @@ import {
 import { AuthController } from './auth.controller.js';
 import { AuthRepository } from './auth.repository.js';
 import { AuthService } from './auth.service.js';
+import { AuthSessionService } from './auth-session.service.js';
 
 @Module({
   imports: [
@@ -19,7 +20,7 @@ import { AuthService } from './auth.service.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AuthRepository, JwtAuthGuard],
+  providers: [AuthService, AuthSessionService, AuthRepository, JwtAuthGuard],
   exports: [JwtModule, JwtAuthGuard, AuthService],
 })
 export class AuthModule {}

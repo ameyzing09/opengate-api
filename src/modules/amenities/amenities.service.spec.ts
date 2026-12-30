@@ -166,6 +166,7 @@ describe('AmenityBookingService', () => {
   });
 
   it('cancel audits AMENITY_BOOKING_CANCELLED', async () => {
+    vi.setSystemTime(NOW);
     const futureStart = new Date(NOW.getTime() + 48 * 60 * 60 * 1000);
     const futureEnd = new Date(futureStart.getTime() + 2 * 60 * 60 * 1000);
     const { service, audit, bookings } = bookingService(undefined, {

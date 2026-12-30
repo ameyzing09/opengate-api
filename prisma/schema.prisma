@@ -50,10 +50,15 @@ enum DeliveryPartner {
   OTHER
 }
 
+enum DevicePlatform {
+  ANDROID
+  IOS
+}
+
 model User {
   id              String   @id @default(uuid()) @db.Uuid
-  email           String   @unique
-  phone           String?
+  email           String?  @unique
+  phone           String?  @unique
   displayName     String   @map("display_name")
   passwordHash    String   @map("password_hash")
   preferredLocale String   @default("en") @map("preferred_locale")
@@ -64,6 +69,7 @@ model User {
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   refreshTokens      RefreshToken[]
+  devices            UserDevice[]
   gateEntriesLogged  GateEntry[]           @relation("GateEntryLoggedBy")
   gateEntriesDecided GateEntry[]           @relation("GateEntryDecidedBy")
   guestPassesCreated GuestPass[]
@@ -153,6 +159,22 @@ model RefreshToken {
 
   @@index([userId])
   @@map("refresh_tokens")
+}
+
+model UserDevice {
+  id          String         @id @default(uuid()) @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform    DevicePlatform
+  pushToken   String         @unique @map("push_token") @db.VarChar(512)
+  deviceLabel String?        @map("device_label") @db.VarChar(120)
+  appRole     Role           @map("app_role")
+  lastSeenAt  DateTime       @default(now()) @map("last_seen_at")
+  revokedAt   DateTime?      @map("revoked_at")
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("user_devices")
 }
 
 model GateEntry {

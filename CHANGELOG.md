@@ -4,7 +4,14 @@ Release version is **`package.json` → `version`** (semver). It appears on ever
 
 Bump rules for agents and deploys: [`.cursor/rules/00-backend-core.mdc`](.cursor/rules/00-backend-core.mdc) and [`deploy/README.md`](deploy/README.md#api-release-version-packagejson).
 
+## [0.8.0] — 2026-12-30
+
+### Added
+
+- Phone or email login identity, dual-mode native refresh tokens, push device registry, zero-PII `pg-boss` notification queue, gate SSE stream, and a 520-flat production Compose override.
+
 ## [0.7.0] — 2026-12-28
+
 
 ### Added
 
