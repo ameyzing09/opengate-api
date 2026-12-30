@@ -4,6 +4,12 @@ Release version is **`package.json` → `version`** (semver). It appears on ever
 
 Bump rules for agents and deploys: [`.cursor/rules/00-backend-core.mdc`](.cursor/rules/00-backend-core.mdc) and [`deploy/README.md`](deploy/README.md#api-release-version-packagejson).
 
+## [0.9.0] — 2026-12-30
+
+### Added
+
+- Society onboarding: bootstrap, public discovery, flat activation invites, family join, self-registration queue, CSV roster imports, guard provision QR, and readiness dashboard.
+
 ## [0.8.0] — 2026-12-30
 
 ### Added

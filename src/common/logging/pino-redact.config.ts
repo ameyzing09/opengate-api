@@ -8,6 +8,11 @@ export const PINO_REDACT_PATHS = [
   '*.refreshToken',
   '*.pushToken',
   '*.identifier',
+  '*.code',
+  '*.rawCode',
+  '*.pin',
+  '*.pinCode',
+  '*.codeHash',
   'req.headers.authorization',
   'req.headers.cookie',
 ] as const;
