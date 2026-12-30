@@ -5,6 +5,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { REFRESH_COOKIE_NAME } from '../../common/auth/auth.constants.js';
 import { hashToken } from '../../common/auth/token-hash.util.js';
 import { Role } from '../../common/enums/role.enum.js';
+import { AuthSessionService } from './auth-session.service.js';
 import { AuthService } from './auth.service.js';
 import type { AuthRepository } from './auth.repository.js';
 
@@ -32,11 +33,16 @@ describe('AuthService', () => {
     preferredLocale: 'en',
   };
 
+  function serviceWith(authRepository: AuthRepository): AuthService {
+    const sessions = new AuthSessionService(authRepository, jwt);
+    return new AuthService(authRepository, sessions, audit);
+  }
+
   it('rejects unknown identifier with AUTH_FAILED audit', async () => {
     const authRepository = {
       findByIdentifier: vi.fn().mockResolvedValue(null),
     } as unknown as AuthRepository;
-    const service = new AuthService(authRepository, jwt, audit);
+    const service = serviceWith(authRepository);
     await expect(
       service.login(
         { identifier: 'x@y.z', secret: 'Test@1234' },
@@ -58,13 +64,14 @@ describe('AuthService', () => {
       }),
       createRefreshToken,
     } as unknown as AuthRepository;
-    const service = new AuthService(authRepository, jwt, audit);
+    const service = serviceWith(authRepository);
     const result = await service.login(
       { identifier: 'guard@opengate.local', secret: 'Test@1234' },
       reply as never,
     );
     expect(result.accessToken).toBe('access-token');
     expect(result.expiresIn).toBeGreaterThan(0);
+    expect(result.refreshToken).toBeUndefined();
     expect(createRefreshToken).toHaveBeenCalledOnce();
     expect(reply.setCookie).toHaveBeenCalledWith(
       REFRESH_COOKIE_NAME,
@@ -84,7 +91,7 @@ describe('AuthService', () => {
         passwordHash: hash,
       }),
     } as unknown as AuthRepository;
-    const service = new AuthService(authRepository, jwt, audit);
+    const service = serviceWith(authRepository);
     const wrongSecret = 'WrongSecret99!';
     await expect(
       service.login(
@@ -132,7 +139,7 @@ describe('AuthService', () => {
       }),
       createRefreshToken: vi.fn().mockResolvedValue(undefined),
     } as unknown as AuthRepository;
-    const service = new AuthService(authRepository, jwt, audit);
+    const service = serviceWith(authRepository);
 
     const first = await service.refresh(rawRefresh, reply as never);
     expect(first.accessToken).toBe('access-token');

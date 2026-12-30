@@ -1,0 +1,10 @@
+services:
+  opengate-api:
+    mem_limit: 1536m
+    environment:
+      PUSH_ENABLED: ${PUSH_ENABLED:-false}
+      SOCIETY_CODE: ${SOCIETY_CODE:-opengate}
+  postgres:
+    mem_limit: 1024m
+  minio:
+    mem_limit: 1024m

@@ -2,6 +2,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Role } from '../../common/enums/role.enum.js';
@@ -9,9 +10,15 @@ import type { AuthenticatedUser } from '../../common/security/rbac.guard.js';
 import { CreateGateEntryDto } from './dto/create-gate-entry.dto.js';
 import { GateEntryDecisionDto } from './dto/decision.dto.js';
 import { VerifyGuestPassDto } from './dto/verify-pass.dto.js';
+import { GatePushNotifier } from '../notifications/gate-push.notifier.js';
 import { GateDecisionService } from './gate-decision.service.js';
+import { GateEventBus } from './gate-event-bus.js';
 import { GateRepository } from './gate.repository.js';
-import type { FlatDirectoryDto, GateEntryDto } from './gate.types.js';
+import type {
+  FlatDirectoryDto,
+  GateEntryDomain,
+  GateEntryDto,
+} from './gate.types.js';
 import { GateEntryRoleMapper } from './mappers/gate-entry-role.mapper.js';
 import { GuardFlatLookupMapper } from './mappers/guard-flat-lookup.mapper.js';
 import { startOfToday } from './gate-date.util.js';
@@ -24,6 +31,8 @@ export class GateService {
   constructor(
     private readonly gateRepository: GateRepository,
     private readonly gateDecisionService: GateDecisionService,
+    @Optional() private readonly eventBus?: GateEventBus,
+    @Optional() private readonly push?: GatePushNotifier,
   ) {}
 
   async getFlatsDirectory(
@@ -55,40 +64,53 @@ export class GateService {
       };
     }
     try {
-      const saved = await this.gateRepository.createEntry({
-        clientIdempotencyKey: dto.clientIdempotencyKey,
-        flatId: dto.flatId,
-        loggedByGuardId: guard.id,
-        entryType: dto.entryType,
-        visitorName: dto.visitorName,
-        deliveryPartner: dto.deliveryPartner,
-        vehicleNumber: dto.vehicleNumber,
-        note: dto.note,
-        photoObjectKey: dto.photoObjectKey,
-        isOfflineCaptured: dto.isOfflineCaptured,
-        clientCapturedAt: new Date(dto.clientCapturedAt),
-      });
+      const saved = await this.insertNewEntry(guard, dto);
+      this.afterCreated(saved);
       return {
         entry: this.entryMapper.mapForRole(Role.GUARD, saved),
         created: true,
       };
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        const replay = await this.gateRepository.findEntryByIdempotencyKey(
-          dto.clientIdempotencyKey,
-        );
-        if (replay) {
-          return {
-            entry: this.entryMapper.mapForRole(Role.GUARD, replay),
-            created: false,
-          };
-        }
-      }
-      throw error;
+      return this.replayOrThrow(dto.clientIdempotencyKey, error);
     }
+  }
+
+  private insertNewEntry(
+    guard: AuthenticatedUser,
+    dto: CreateGateEntryDto,
+  ): Promise<GateEntryDomain> {
+    return this.gateRepository.createEntry({
+      clientIdempotencyKey: dto.clientIdempotencyKey,
+      flatId: dto.flatId,
+      loggedByGuardId: guard.id,
+      entryType: dto.entryType,
+      visitorName: dto.visitorName,
+      deliveryPartner: dto.deliveryPartner,
+      vehicleNumber: dto.vehicleNumber,
+      note: dto.note,
+      photoObjectKey: dto.photoObjectKey,
+      isOfflineCaptured: dto.isOfflineCaptured,
+      clientCapturedAt: new Date(dto.clientCapturedAt),
+    });
+  }
+
+  private async replayOrThrow(
+    key: string,
+    error: unknown,
+  ): Promise<{ entry: GateEntryDto; created: boolean }> {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      const replay = await this.gateRepository.findEntryByIdempotencyKey(key);
+      if (replay) {
+        return {
+          entry: this.entryMapper.mapForRole(Role.GUARD, replay),
+          created: false,
+        };
+      }
+    }
+    throw error;
   }
 
   async syncBatch(
@@ -131,6 +153,7 @@ export class GateService {
     if (!entry) {
       throw new NotFoundException('Invalid or expired guest pass');
     }
+    this.eventBus?.emitCreated(entry);
     return this.entryMapper.mapForRole(Role.GUARD, entry);
   }
 
@@ -156,5 +179,10 @@ export class GateService {
     dto: GateEntryDecisionDto,
   ): Promise<GateEntryDto> {
     return this.gateDecisionService.decide(resident, entryId, dto);
+  }
+
+  private afterCreated(saved: GateEntryDomain): void {
+    this.eventBus?.emitCreated(saved);
+    void this.push?.notifyPending(saved.flatId, saved.id, saved.entryType);
   }
 }

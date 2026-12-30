@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { BaseRepository } from '../../infrastructure/database/base.repository.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { Role } from '../../common/enums/role.enum.js';
+import {
+  normalizeEmail,
+  tryNormalizePhone,
+} from '../../common/domain/identifier-normalizer.js';
 import type { AuthUserRecord } from './auth.types.js';
 
 @Injectable()
@@ -11,12 +15,16 @@ export class AuthRepository extends BaseRepository {
   }
 
   async findByIdentifier(identifier: string): Promise<AuthUserRecord | null> {
-    const normalized = identifier.trim().toLowerCase();
-    const row = await this.prisma.user.findFirst({
-      where: {
-        OR: [{ email: normalized }, { phone: identifier.trim() }],
-      },
-    });
+    const email = normalizeEmail(identifier);
+    const phone = tryNormalizePhone(identifier);
+    const or: Array<{ email: string } | { phone: string }> = [{ email }];
+    if (phone) {
+      or.push({ phone });
+      if (phone.startsWith('+91') && phone.length === 13) {
+        or.push({ phone: phone.slice(3) });
+      }
+    }
+    const row = await this.prisma.user.findFirst({ where: { OR: or } });
     return row ? this.toAuthUser(row) : null;
   }
 
@@ -76,7 +84,7 @@ export class AuthRepository extends BaseRepository {
 
   private toAuthUser(row: {
     id: string;
-    email: string;
+    email: string | null;
     displayName: string;
     passwordHash: string;
     role: string;
