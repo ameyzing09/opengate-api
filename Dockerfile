@@ -12,7 +12,7 @@ ENV PATH="${PNPM_HOME}:${PATH}"
 FROM base AS deps
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --ignore-scripts
 
 FROM deps AS build
 COPY nest-cli.json tsconfig.json tsconfig.build.json tsconfig.seed.json ./
@@ -24,8 +24,8 @@ FROM base AS production
 ENV NODE_ENV=production
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma
-RUN pnpm install --frozen-lockfile --prod \
-  && pnpm add --save-prod prisma@6.19.3 \
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
+  && pnpm add --save-prod prisma@6.19.3 --ignore-scripts \
   && pnpm exec prisma generate \
   && chown -R node:node /app
 COPY --from=build --chown=node:node /app/dist ./dist
